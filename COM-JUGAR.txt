@@ -1,4 +1,4 @@
-CURSA BOJA! · Versió 2.7 · Tauler panoràmic i poders a escena
+CURSA BOJA! · Versió 2.8 · En Flaix a la cursa
 Un joc familiar original de curses fantàstiques amb 38 atletes i quatre pistes.
 2–8 persones · quatre curses · una tele i telèfons mòbils, o una sola pantalla.
 
@@ -152,3 +152,13 @@ ocults fins a obrir-los. Una empenta, un intercanvi o un bloqueig tenen
 un esclat visual diferenciat al tauler. El mòbil conserva el comandament.
 A la televisió el tauler ocupa més espai, sense els panells de comentarista
 i podi provisional. El podi complet només apareix al final de la cursa.
+
+
+NOU A LA VERSIÓ 2.8 · EN FLAIX
+La pantalla principal reprodueix fragments originals i genèrics de la veu
+d'en Flaix de Sofà Party. Els subtítols identifiquen la jugada real i el
+corredor afectat. No hi ha veu sintètica improvisada, frases errònies ni
+noms privats incrustats. Es parla en moments importants i no en cada dau.
+El botó Flaix permet silenciar o provar la veu. La música de fons és
+opcional: trieu un fitxer vostre al menú d'àudio. Es reprodueix localment
+en bucle i baixa de volum quan parla el locutor. No ve cap música nova.

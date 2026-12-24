@@ -296,3 +296,12 @@ button,input{font:inherit}button{border:0;cursor:pointer;touch-action:manipulati
 @media(max-width:850px){.race-mode .race-layout{grid-template-columns:1fr}.race-mode .visual2 .cell{height:clamp(48px,12vw,88px)}.race-mode .scorestrip{grid-template-columns:repeat(auto-fit,minmax(105px,1fr))}.race-mode .race-header{flex-wrap:wrap}.race-mode .race-update{display:none}.race-mode .turnpanel .racer .portrait{height:96px}}
 @media(max-width:480px){.race-mode{padding:7px}.race-mode .visual2 .cell{height:44px}.race-mode .visual2 .token{width:23px;border-width:2px}.race-mode .visual2 .cell.start .token,.race-mode .visual2 .cell.finish .token,.race-mode .visual2 .cell .tokens:has(.token:nth-child(5)) .token{width:min(100%,17px);border-width:1px}.race-mode .visual2 .cell .tile-icon{width:21px;height:21px}.race-mode .visual2 .cell .num{font-size:.56rem;padding:1px 2px}.race-mode .visual2 .legend .event-art{width:14px;height:14px}}
 @media(prefers-reduced-motion:reduce){.power-ready .power-orb,.impact-ring,.impact-particle,.race-impact b{animation:none}.race-impact{display:none}}
+
+/* Original Flaix voice, captions that never cover board cells or controls. */
+#flaix-caption{position:fixed;bottom:max(8px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);z-index:220;max-width:min(86vw,900px);padding:7px 14px;border:1px solid #ffdc80;border-radius:12px;background:#111b34ed;box-shadow:0 4px 16px #0e162a88;color:#fff4d8;font-weight:800;font-size:clamp(.78rem,1.15vw,1.1rem);text-align:center;pointer-events:none}
+#flaix-caption[hidden]{display:none}
+.audio-modal .panel{max-width:530px;display:grid;gap:12px}
+.audio-modal .panel p{margin:0}.audio-modal hr{width:100%;border:0;border-top:1px solid #7e9ac650}
+.audio-modal input[type=file]{font-size:.84rem;padding:9px}
+.audio-modal input[type=range]{width:118px;padding:0;accent-color:#f9dd79}
+.music-file-label{font-size:.86rem;color:#ffe4a8;font-weight:800}
