@@ -1,4 +1,4 @@
-CURSA BOJA! · Versió 2.8 · En Flaix a la cursa
+CURSA BOJA! · Versió 2.9 · Regals, salvacions i circuits sorpresa
 Un joc familiar original de curses fantàstiques amb 38 atletes i quatre pistes.
 2–8 persones · quatre curses · una tele i telèfons mòbils, o una sola pantalla.
 
@@ -162,3 +162,18 @@ noms privats incrustats. Es parla en moments importants i no en cada dau.
 El botó Flaix permet silenciar o provar la veu. La música de fons és
 opcional: trieu un fitxer vostre al menú d'àudio. Es reprodueix localment
 en bucle i baixa de volum quan parla el locutor. No ve cap música nova.
+
+
+NOU A LA VERSIÓ 2.9 · REGALS, SALVACIONS I CIRCUITS SORPRESA
+Obre el regal: apareix el resultat real i la fitxa no es mou encara.
+Si el resultat és negatiu, tira per salvar-te; només un 6 evita el
+retrocés. Després prem Aplica el regal. Les caselles de parany i els
+esdeveniments ambientals negatius també tenen una tirada de salvació
+per cada atleta afectat. No s'aplica a les dreceres voluntàries ni a les
+picardies. Els poders i escuts que ja anul·len el mal segueixen funcionant.
+A cada cursa es genera una distribució nova de 5–7 caselles especials,
+amb 3–4 tipus diferents, sense tapar les bifurcacions ni la sortida/meta.
+La tele i els mòbils comparteixen el mateix circuit.
+Hi ha efectes sonors originals de Sofà Party en els daus, regals, poders,
+esdeveniments i arribades. El menú Flaix permet regular-ne el volum i
+desactivar-los independentment de la veu i de la música local.

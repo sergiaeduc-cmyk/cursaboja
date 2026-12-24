@@ -2,7 +2,7 @@
 const test=require('node:test'),assert=require('node:assert/strict');
 const E=require('./game.js');
 function fixture(id,{pos=6,track=0,others=[{pos:22,racer:'ghost'}],turns=0,prev=0,finished=[]}={}){
- const g=E.newGame();g.forksEnabled=false;E.addPlayer(g,'A');
+ const g=E.newGame();g.savesEnabled=false;g.forksEnabled=false;E.addPlayer(g,'A');
  for(let i=0;i<others.length;i++)E.addPlayer(g,'R'+(i+1));
  g.phase='race';g.turn=0;g.track=track;g.finish=finished.slice();
  Object.assign(g.players[0],{racer:id,pos,turns});
@@ -18,7 +18,7 @@ function play(g,d,{active=false,extra=[],chainRand=0}={}){
  assert.deepEqual(g.players.map(p=>p.pos),old,'Positions remain unchanged until staged actions');
  assert(!E.publicView(g,seat).pending.outcome,'Private result remains hidden');
  let loops=0;const stages=[];
- while(g.pending){stages.push(g.pending.view.stage);E.act(g,seat,'step',{},()=>chainRand);assert(++loops<80)}
+ while(g.pending){stages.push(g.pending.view.stage);E.act(g,seat,g.pending.view.stage==='giftRead'?'giftApply':'step',{},()=>chainRand);assert(++loops<80)}
  return {g,stages,pos:g.players[seat].pos,notes:g.last.notes.join(' · ')};
 }
 function posCase(id,pos,d,expected,opts={},playOpts={},note){
@@ -102,7 +102,7 @@ test('Contact after turbo, mud and gifts visibly resolves as a separate step for
   for(const [pos,d,landing,tileAt,extra] of [[3,2,5,7,[]],[7,3,10,8,[]],[17,3,20,23,[SUR(3)]]]){
    const g=fixture(id,{pos,others:[{pos:tileAt}]});E.act(g,0,'roll',{},sequence(D(d),...extra));
    E.act(g,0,'step');assert.equal(g.players[0].pos,landing);assert.equal(g.pending.view.stage,'tile');
-   E.act(g,0,'step');assert.equal(g.players[0].pos,tileAt);assert.equal(g.pending.view.stage,'postCollision');
+   E.act(g,0,'step');if(g.pending.view.stage==='giftRead')E.act(g,0,'giftApply');assert.equal(g.players[0].pos,tileAt);assert.equal(g.pending.view.stage,'postCollision');
    assert.match(g.pending.view.collision,id==='fox'?/Sortida en grup/:id==='kangaroo'?/Saltar obstacles/:/rellisca/);
    E.act(g,0,'step');assert.equal(g.pending.view.stage,'pass');
    assert.equal(g.players[0].pos,tileAt+(id==='slime'?0:2));assert.equal(g.players[1].pos,tileAt-(id==='slime'?1:0));
@@ -167,4 +167,43 @@ test('Contact and tile stages advertise named powers and preserve hidden surpris
  E.act(g,0,'step');assert.equal(g.players[1].pos,9);
  const w=fixture('witch',{pos:4});E.act(w,0,'roll',{},sequence(D(1)));E.act(w,0,'step');assert.equal(w.pending.view.stage,'tile');assert.equal(w.pending.view.effectPowers[0].name,'Encant turbo');assert.equal(w.players[0].pos,5);
  const hidden=fixture('ghost',{pos:17});E.act(hidden,0,'roll',{},sequence(D(3),SUR(0)));E.act(hidden,0,'step');assert.equal(hidden.pending.view.stage,'tile');assert.deepEqual(hidden.pending.view.effectPowers,[]);assert.equal(hidden.pending.view.giftResult,undefined);
+});
+
+test('Opened Meteorito gift previews shield protection without consuming shield until apply',()=>{
+ const g=fixture('meteor',{pos:19});g.players[0].meteorShield=true;
+ E.act(g,0,'roll',{},sequence(D(1),SUR(0)));E.act(g,0,'step');assert.equal(g.players[0].pos,20);
+ assert.equal(E.publicView(g,1).pending.giftPreview,undefined);assert.throws(()=>E.act(g,0,'giftApply'));
+ const before=g.players.map(p=>({pos:p.pos,score:p.score,shield:p.meteorShield}));
+ E.act(g,0,'step',{},sequence());const v=E.publicView(g,1).pending;
+ assert.equal(v.stage,'giftRead');assert.equal(v.giftPreview.effect,0);assert.equal(v.giftPreview.delta,0);assert.equal(v.giftPreview.target,0);assert.match(v.giftPreview.notes.join(' '),/Escut còsmic/);assert.equal(v.giftResult,null);
+ assert.deepEqual(g.players.map(p=>({pos:p.pos,score:p.score,shield:p.meteorShield})),before);assert.equal(g.turn,0);
+ const rev=g.rev;assert.throws(()=>E.act(g,0,'step'));assert.throws(()=>E.act(g,1,'giftApply'));assert.throws(()=>E.act(g,0,'roll'));assert.equal(g.rev,rev);
+ E.act(g,0,'giftApply',{},sequence());assert.equal(g.players[0].pos,20);assert(!g.players[0].meteorShield);assert.equal(g.pending.view.giftPreview,null);assert.equal(g.pending.view.giftResult.delta,0);
+ assert.throws(()=>E.act(g,0,'giftApply'));assert.equal(g.turn,0);E.act(g,0,'step');assert.equal(g.turn,1);
+});
+test('Detective gift preview equals final actual bonus, with no second random draw',()=>{
+ const g=fixture('detective',{pos:19});E.act(g,0,'roll',{},sequence(D(1),SUR(3)));E.act(g,0,'step');
+ E.act(g,0,'step',{},sequence());const p=g.pending.view.giftPreview;assert.equal(p.effect,5);assert.equal(p.delta,5);assert.match(p.notes.join(' '),/Pista secreta/);assert.equal(g.players[0].pos,20);
+ E.act(g,0,'giftApply',{},sequence());assert.equal(g.players[0].pos,25);assert.equal(g.pending.view.giftResult.delta,p.delta);
+});
+
+test('Negative gift: mandatory difficult save, six cancels exact penalty, failed rolls retain penalty, one apply',()=>{
+ for(const [physical,d,saved] of [[false,6,true],[false,5,false],[true,6,true],[true,1,false]]){
+  const g=fixture('ghost',{pos:19});g.players[0].racer='rocket';g.savesEnabled=true;g.diceMode=physical?'physical':'virtual';
+  E.act(g,0,'roll',physical?{value:1}:{},physical?sequence(SUR(0)):sequence(D(1),SUR(0)));E.act(g,0,'step');assert.equal(g.players[0].pos,20);
+  E.act(g,0,'step',{},sequence());const v=g.pending.view;assert.equal(v.stage,'saveRoll');assert.equal(v.giftPreview.delta,-1);assert.equal(v.save.target,0);assert.equal(v.save.source,'gift');
+  assert.throws(()=>E.act(g,0,'giftApply'));assert.throws(()=>E.act(g,0,'step'));assert.throws(()=>E.act(g,1,'saveRoll'));
+  E.act(g,0,'saveRoll',physical?{value:d}:{},physical?sequence():sequence(D(d)));assert.equal(v.stage,'giftRead');assert.equal(v.saveResult.saved,saved);assert.equal(v.giftPreview.delta,saved?0:-1);assert.equal(g.players[0].pos,20);
+  assert.throws(()=>E.act(g,0,'saveRoll'));E.act(g,0,'giftApply',{},sequence());assert.equal(g.players[0].pos,saved?20:19);assert.equal(v.giftResult.delta,saved?0:-1);assert.equal(g.turn,0);assert.throws(()=>E.act(g,0,'giftApply'));
+ }
+});
+test('Mud save is offered only for genuine penalty; natural 6 cancels and prevents planned contact after mud',()=>{
+ for(const d of [5,6]){
+  const g=fixture('kangaroo',{pos:7,others:[{pos:8}]});g.savesEnabled=true;
+  E.act(g,0,'roll',{},sequence(D(3)));E.act(g,0,'step');assert.equal(g.players[0].pos,10);assert.equal(g.pending.view.stage,'saveRoll');assert.equal(g.pending.view.save.delta,-2);
+  assert.throws(()=>E.act(g,0,'step'));E.act(g,0,'saveRoll',{},sequence(D(d)));assert.equal(g.pending.view.stage,'tile');assert.equal(g.players[0].pos,10);
+  E.act(g,0,'step');assert.equal(g.players[0].pos,d===6?10:8);assert.equal(g.pending.view.stage,d===6?'pass':'postCollision');
+  if(d===5)E.act(g,0,'step');assert.equal(g.players[0].pos,10);assert.equal(g.pending.view.stage,'pass');E.act(g,0,'step');assert.equal(g.turn,1);
+ }
+ const g=fixture('ghost',{pos:7});g.savesEnabled=true;E.act(g,0,'roll',{},sequence(D(3)));E.act(g,0,'step');assert.equal(g.pending.view.stage,'tile');assert.equal(g.pending.view.save,undefined);
 });

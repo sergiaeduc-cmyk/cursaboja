@@ -7,6 +7,18 @@ const TRACKS=[
  {name:'Glacera Galàctica',theme:'ice',icon:'🧊',length:31,events:{3:'ice',7:'boost',11:'ice',16:'mud',21:'ice',25:'surprise',29:'boost'},forks:[{pos:8,safe:'Sender de neu',risky:'Tobogan de gel',icon:'🛷',good:3,bad:1},{pos:23,safe:'Pont de neu',risky:'Vora de l’allau',icon:'❄️',good:4,bad:2}]},
  {name:'La Lluna Boja',theme:'space',icon:'🪐',length:31,events:{4:'boost',9:'surprise',13:'mud',18:'portal',23:'surprise',28:'mud'},forks:[{pos:7,safe:'Passarel·la lunar',risky:'Portal inestable',icon:'🪐',good:5,bad:3},{pos:24,safe:'Òrbita estable',risky:'Salt gravitatori',icon:'🚀',good:4,bad:2}]}
 ];
+function trackFor(st){const base=TRACKS[st.track];return {...base,events:st.trackLayouts?.[st.track]||base.events}}
+function randomLayout(st,rng){
+ const track=TRACKS[st.track],kinds=['boost','mud','surprise'];
+ if(track.theme==='ice')kinds.push('ice');else if(track.theme==='space')kinds.push('portal');
+ else if(rng()<.5)kinds.push(track.theme==='volcano'?'portal':'ice');
+ const count=5+rand(rng,3),blocked=new Set(track.forks.map(f=>f.pos)),events={};
+ // Stratify the board so hazards are not clustered at start or finish.
+ const choices=[];for(let i=3;i<track.length-1;i++)if(!blocked.has(i))choices.push(i);
+ const positions=[];for(let i=0;i<count;i++){const a=Math.floor(i*choices.length/count),b=Math.floor((i+1)*choices.length/count);positions.push(choices[a+rand(rng,b-a)])}
+ const effects=shuffle(kinds,rng);while(effects.length<count)effects.push(kinds[rand(rng,kinds.length)]);
+ const order=shuffle(effects,rng);positions.forEach((p,i)=>events[p]=order[i]);return events;
+}
 const eventInfo={boost:{icon:'⚡',name:'Turbo',text:'+2 caselles'},mud:{icon:'🌀',name:'Parany',text:'−2 caselles'},ice:{icon:'❄️',name:'Gel',text:'+1 casella'},surprise:{icon:'🎁',name:'Sorpresa',text:'Entre −1 i +3'},portal:{icon:'🪐',name:'Portal',text:'+3 caselles'}};
 const entries=[
  ['rocket','Coetó','🚀','#ff755d','Turbo de llançament','Amb un 5 o un 6, avança 2 caselles extra.'],
@@ -54,7 +66,7 @@ const colors=['#ff7063','#68d8f6','#ffce60','#b7a2ff','#66e4ad','#ff91d2','#fa9d
 const rand=(rng,n)=>Math.min(n-1,Math.floor(rng()*n));const die=rng=>1+rand(rng,6);
 function shuffle(a,rng){a=a.slice();for(let i=a.length-1;i>0;i--){const j=rand(rng,i+1);[a[i],a[j]]=[a[j],a[i]]}return a}
 function assert(x,msg){if(!x)throw Error(msg)}
-function newGame(){return {phase:'lobby',rev:0,rounds:4,players:[],race:0,turn:-1,track:0,market:[],deck:[],draftOrder:[],draftIndex:0,finish:[],last:null,log:[],history:[],pending:null,armed:false,diceMode:'virtual',raceTurns:0,worldEvents:[],created:Date.now()}}
+function newGame(){return {phase:'lobby',rev:0,rounds:4,players:[],race:0,turn:-1,track:0,market:[],deck:[],draftOrder:[],draftIndex:0,finish:[],last:null,log:[],history:[],pending:null,armed:false,diceMode:'virtual',raceTurns:0,worldEvents:[],trackLayouts:{},created:Date.now()}}
 function validName(name){return String(name||'').trim().replace(/\s+/g,' ').slice(0,20)}
 function addPlayer(st,name,remote=false){assert(st.phase==='lobby','La partida ja ha començat.');assert(st.players.length<8,'La sala és plena.');name=validName(name);assert(name.length>0,'Escriu un nom.');assert(!st.players.some(p=>p.name.toLocaleLowerCase()===name.toLocaleLowerCase()),'Aquest nom ja està ocupat.');const p={name,remote,team:[],used:[],choice:null,score:0,pos:0,racer:null,turns:0,powerUsed:false,meteorShield:false,trickUsed:false,routeSpent:[],color:colors[st.players.length]};st.players.push(p);return st.players.length-1}
 function log(st,text){st.log=[text,...st.log].slice(0,8)}
@@ -63,14 +75,14 @@ function start(st,rng,mode){assert(st.phase==='lobby','Ja heu començat.');asser
  if(mode==='quick'){for(let i=0;i<4;i++)for(const p of st.players)p.team.push(st.deck.shift());st.phase='choose';st.turn=-1;log(st,'Els equips sorpresa ja estan repartits! Trieu corredor.');return}
  let order=shuffle(st.players.map((_,i)=>i),rng);st.draftOrder=Array.from({length:4},(_,r)=>r%2?order.slice().reverse():order.slice()).flat();st.draftIndex=0;st.turn=st.draftOrder[0];refill(st);st.phase='draft';log(st,'Trieu quatre atletes amb poders diferents!');}
 function draft(st,seat,id){assert(st.phase==='draft'&&seat===st.turn,'No és el teu torn de fitxatge.');assert(st.market.includes(id),'Aquest atleta ja no és disponible.');st.market.splice(st.market.indexOf(id),1);st.players[seat].team.push(id);log(st,st.players[seat].name+' ha fitxat '+BY[id].name+'!');refill(st);st.draftIndex++;if(st.draftIndex===st.draftOrder.length){st.phase='choose';st.turn=-1;log(st,'Equips llestos! Trieu el corredor de la primera cursa.')}else st.turn=st.draftOrder[st.draftIndex]}
-function choose(st,seat,id,rng){assert(st.phase==='choose','Ara no es tria atleta.');const p=st.players[seat];assert(p.team.includes(id)&&!p.used.includes(id),'Aquest atleta no està disponible.');p.choice=id;if(st.players.every(q=>q.choice)){st.players.forEach(q=>{q.racer=q.choice;q.used.push(q.choice);q.choice=null;q.pos=0;q.turns=0;q.powerUsed=false;q.meteorShield=false;q.trickUsed=false;q.routeSpent=[]});st.finish=[];st.last=null;st.pending=null;st.armed=false;st.raceTurns=0;st.worldEvents=[];st.phase='race';st.turn=rand(rng,st.players.length);log(st,TRACKS[st.track].name+'! Comença '+st.players[st.turn].name+'.')}}
+function choose(st,seat,id,rng){assert(st.phase==='choose','Ara no es tria atleta.');const p=st.players[seat];assert(p.team.includes(id)&&!p.used.includes(id),'Aquest atleta no està disponible.');p.choice=id;if(st.players.every(q=>q.choice)){st.players.forEach(q=>{q.racer=q.choice;q.used.push(q.choice);q.choice=null;q.pos=0;q.turns=0;q.powerUsed=false;q.meteorShield=false;q.trickUsed=false;q.routeSpent=[]});st.finish=[];st.last=null;st.pending=null;st.armed=false;st.raceTurns=0;st.worldEvents=[];st.phase='race';st.turn=rand(rng,st.players.length);st.trackLayouts=st.trackLayouts||{};st.trackLayouts[st.track]=randomLayout(st,rng);log(st,trackFor(st).name+'! Comença '+st.players[st.turn].name+'.')}}
 function isFinished(st,seat){return st.finish.includes(seat)}
 function nearest(st,seat,dir){let p=st.players[seat],best=-1,bestDist=Infinity;st.players.forEach((q,i)=>{if(i===seat||isFinished(st,i))return;let dist=(q.pos-p.pos)*dir;if(dist>0&&dist<bestDist){best=i;bestDist=dist}});return best}
 function podiumNeeded(st){return Math.min(3,st.players.length)}
 // A contact is a real landing, not merely passing over a tile. Each contact
 // power can fire once per turn, including landings caused by other powers.
 function contactPowers(st,landed,used,notes){
- const limit=TRACKS[st.track].length,players=st.players;
+ const limit=trackFor(st).length,players=st.players;
  const eligible=i=>!isFinished(st,i)&&players[i].pos>0&&players[i].pos<limit;
  const queue=[...new Set(landed)];
  while(queue.length){
@@ -91,7 +103,7 @@ function contactPowers(st,landed,used,notes){
  }
 }
 function scoreArrivals(st,seat){
- const limit=TRACKS[st.track].length;
+ const limit=trackFor(st).length;
  const finishers=[seat,...st.players.map((_,i)=>i).filter(i=>i!==seat)].filter(i=>!isFinished(st,i)&&st.players[i].pos>=limit);
  for(const i of finishers){if(st.finish.length>=podiumNeeded(st))break;const q=st.players[i];st.finish.push(i);const rank=st.finish.length,pts=[6,4,2][rank-1]||0;q.score+=pts;log(st,'🏁 '+q.name+' arriba en '+rank+'.a posició! +'+pts+' punts.')}
  if(st.finish.length>=podiumNeeded(st)){
@@ -122,7 +134,7 @@ function tileEffect(p,tile,rng,notes){
 }
 function roll(st,seat,usePower,rng,route=null){
  assert(st.phase==='race'&&st.turn===seat&&!isFinished(st,seat),'No és el teu torn de cursa.');
- const p=st.players[seat],r=BY[p.racer],track=TRACKS[st.track];assert(r,'Atleta no vàlid.');
+ const p=st.players[seat],r=BY[p.racer],track=trackFor(st);assert(r,'Atleta no vàlid.');
  if(usePower)assert(r.active&&!p.powerUsed,'Aquest poder ja no està disponible.');
  let first=usePower&&r.id==='chameleon'?6:die(rng),d=first,move=d,notes=[],before=p.pos,prev=st.last?.die||0,others=st.players.map((q,i)=>({i,pos:q.pos})).filter(q=>q.i!==seat&&!isFinished(st,q.i));
  const bonus=(n,why)=>{move+=n;notes.push(why+' +'+n)};
@@ -163,7 +175,7 @@ function roll(st,seat,usePower,rng,route=null){
  contactPowers(st,[seat,...others.filter(q=>q.pos!==st.players[q.i].pos).map(q=>q.i)],contactUsed,notes);
  at=p.pos;
  const collisionAt=at,collisionNotes=notes.slice(preNotes.length),collisionPositions=st.players.map(q=>q.pos);let tile=at!==before?track.events[at]:null,effect=0;
- const preTileShield=!!p.meteorShield;
+ const preTileShield=!!p.meteorShield,preTileContactUsed=[...contactUsed];
  const tileNotesStart=notes.length;
  effect=tileEffect(p,tile,rng,notes);
  if(tile){notes.push(eventInfo[tile].name+': '+(effect>0?'+':'')+effect);p.pos=Math.max(0,Math.min(track.length,at+effect))}
@@ -171,7 +183,7 @@ function roll(st,seat,usePower,rng,route=null){
  if(tile&&tileAt!==at)contactPowers(st,[seat],contactUsed,notes);
  at=p.pos;
  const postNotes=notes.slice(tileNotesStart+tileNotes.length);
- st.last={seat,first,die:d,before,after:at,notes,landing,preNotes,prePositions,collisionAt,collisionNotes,collisionPositions,tile:tile||null,effect,preTileShield,tileAt,tilePositions,tileNotes,postNotes,contactUsed:[...contactUsed],at:Date.now()};
+ st.last={seat,first,die:d,before,after:at,notes,landing,preNotes,prePositions,collisionAt,collisionNotes,collisionPositions,tile:tile||null,effect,preTileShield,preTileContactUsed,tileAt,tilePositions,tileNotes,postNotes,contactUsed:[...contactUsed],at:Date.now()};
  log(st,p.name+' · '+r.name+' · 🎲 '+d+' · '+(at-before>=0?'+':'')+(at-before)+' caselles'+(notes.length?' · '+notes.join(' · '):''));
  scoreArrivals(st,seat);
 
@@ -184,7 +196,7 @@ function arm(st,seat,on){assertTurn(st,seat);assert(!st.pending,'El dau ja està
 function findFork(st,seat,t){
  if(st.forksEnabled===false)return null; // isolated classic-mode power fixtures, optional older save
  const p=st.players[seat];const used=p.routeSpent||[];
- return (TRACKS[st.track].forks||[]).find(f=>!used.includes(f.pos)&&t.before<=f.pos&&t.landing>=f.pos&&t.landing>t.before)||null;
+ return (trackFor(st).forks||[]).find(f=>!used.includes(f.pos)&&t.before<=f.pos&&t.landing>=f.pos&&t.landing>t.before)||null;
 }
 function physicalMode(st){return st.diceMode==='physical'}
 function checkedDie(value){assert(Number.isInteger(value)&&value>=1&&value<=6,'Introdueix el resultat real del dau (1–6).');return value}
@@ -201,8 +213,8 @@ function moveView(pending,seat,active,flags={}){
  const r=BY[pending.outcome.players[seat].racer],distance=t.landing-t.before;
  const power=!r.active&&r.id!=='bounce'&&t.preNotes.length?{
    name:r.power,description:r.desc,notes:t.preNotes.slice(),baseDie:t.die,
-   baseDistance:Math.min(t.die,TRACKS[pending.outcome.track].length-t.before),
-   distance,bonus:distance-Math.min(t.die,TRACKS[pending.outcome.track].length-t.before)
+   baseDistance:Math.min(t.die,trackFor(pending.outcome).length-t.before),
+   distance,bonus:distance-Math.min(t.die,trackFor(pending.outcome).length-t.before)
  }:null;
  return {stage:power?'power':fork?'route':'move',seat,die:t.die,active,rolling:false,at:Date.now(),...(power?{power,distance:null,notes:[]}:fork?{route:fork}:{distance,notes:t.preNotes.slice()}),...flags};
 }
@@ -277,7 +289,7 @@ function queueWorldEvent(st,pending,rng){
  // normal actions or a completed podium. Each incident is selected once.
  const count=st.worldEvents.length,n=st.players.length;
  if(count>=2||st.raceTurns<(count===0?2*n:4*n)||o.phase==='raceEnd')return false;
- const track=TRACKS[st.track],eligible=st.players.map((q,i)=>({i,pos:q.pos})).filter(q=>!isFinished(st,q.i)&&!o.finish.includes(q.i)&&q.pos<track.length);
+ const track=trackFor(st),eligible=st.players.map((q,i)=>({i,pos:q.pos})).filter(q=>!isFinished(st,q.i)&&!o.finish.includes(q.i)&&q.pos<track.length);
  if(eligible.length<2)return false;
  const available=(WORLD_EVENTS[track.theme]||[]).filter(card=>!st.worldEvents.includes(card.id));
  if(!available.length)return false;
@@ -302,7 +314,7 @@ function markTile(pending,seat,pos){
  pending.chainSeen=[...new Set([...(pending.chainSeen||[]),seat+':'+pos])];
 }
 function queueChainTile(st,pending,nextStage){
- const v=pending.view,o=pending.outcome,track=TRACKS[st.track],seen=new Set(pending.chainSeen||[]);
+ const v=pending.view,o=pending.outcome,track=trackFor(st),seen=new Set(pending.chainSeen||[]);
  const ordered=(pending.chainCandidates||[]).slice().sort((a,b)=>(a-v.seat+st.players.length)%st.players.length-(b-v.seat+st.players.length)%st.players.length);
  const target=ordered.find(i=>{
   const q=st.players[i];return q&&q.pos>0&&q.pos<track.length&&!isFinished(st,i)&&!o.finish.includes(i)&&track.events[q.pos]&&!seen.has(i+':'+q.pos);
@@ -312,11 +324,33 @@ function queueChainTile(st,pending,nextStage){
  const pos=st.players[target].pos,tile=track.events[pos];pending.chainTile={target,pos,tile,nextStage};
  v.stage='chainTile';v.tile=tile;v.tileTarget=target;v.tilePos=pos;v.podiumComplete=false;v.rolling=false;return true;
 }
-function applyChainTile(st,pending,rng,moveTo){
+// Opening a gift only reveals its frozen outcome. The separate apply action
+// commits movement and any shield consumption; duplicate opens cannot apply.
+function openGift(st,pending,rng,chain=false){
+ const v=pending.view,o=pending.outcome,t=o.last;
+ const target=chain?pending.chainTile.target:v.seat,pos=st.players[target].pos;
+ let effect,delta,notes,shield;
+ if(chain){
+  const copy={...o.players[target]};notes=[];
+  effect=tileEffect(copy,'surprise',rng,notes);
+  delta=Math.max(0,Math.min(trackFor(st).length,pos+effect))-pos;
+  shield=!!copy.meteorShield;
+  notes.push(st.players[target].name+' · '+eventInfo.surprise.name+': '+(effect>0?'+':'')+effect);
+ }else{
+  effect=t.effect;delta=(t.tileAt??t.after)-pos;
+  notes=t.tileNotes.slice();shield=!!o.players[target].meteorShield;
+ }
+ pending.giftPlan={chain,target,pos,effect,delta,notes:notes.slice(),shield};
+ v.stage='giftRead';v.giftResult=null;v.giftPreview={target,effect,delta,notes:notes.slice(),at:Date.now()};
+ v.travel=0;v.rolling=false;v.at=Date.now();
+ if(offerSave(st,target,'gift',eventInfo.surprise.name,delta))v.stage='saveRoll';
+}
+function applyChainTile(st,pending,rng,moveTo,gift=null){
  const v=pending.view,o=pending.outcome,t=pending.chainTile;
  assert(t&&st.players[t.target].pos===t.pos,'Aquesta casella ja no està ocupada.');
  const {target,pos,tile,nextStage}=t,q=o.players[target],notes=[];
- markTile(pending,target,pos);const effect=tileEffect(q,tile,rng,notes),limit=TRACKS[st.track].length;
+ markTile(pending,target,pos);const effect=gift?gift.effect:tileEffect(q,tile,rng,notes),limit=trackFor(st).length;
+ if(gift){q.meteorShield=gift.shield;notes.push(...gift.notes.slice(0,-1))}
  q.pos=Math.max(0,Math.min(limit,pos+effect));
  const summary=st.players[target].name+' · '+eventInfo[tile].name+': '+(effect>0?'+':'')+effect;
  notes.push(summary);o.last.notes.push(...notes);o.last.after=o.players[v.seat].pos;
@@ -351,14 +385,16 @@ function applyWorldEvent(st,pending){
  st.worldEvents.push(ev.id);o.worldEvents=st.worldEvents.slice();o.last.after=st.players[seat].pos;o.last.notes=[...o.last.notes,note];log(o,note);log(st,note);
  st.last={seat,first:o.last.first,die:o.last.die,before,after:st.players[seat].pos,notes:[note],at:Date.now()};
  v.stage='worldEventResult';v.notes=[note];v.worldResult={...ev,at:st.last.at};v.worldEvent=null;v.travel=Math.max(...ev.changes.map(x=>Math.abs(x.delta)));v.at=st.last.at;
- rememberLandings(pending,ev.changes.map(x=>x.seat));
- queueExtraContacts(st,pending,ev.changes.map(x=>x.seat),'worldEventResult');
+ rememberLandings(pending,ev.changes.filter(x=>x.delta!==0).map(x=>x.seat));
+ queueExtraContacts(st,pending,ev.changes.filter(x=>x.delta!==0).map(x=>x.seat),'worldEventResult');
  if(v.stage==='worldEventResult')queueChainTile(st,pending,'worldEventResult');
 }
 
-function stage(st,seat,rng=Math.random){
+function stage(st,seat,rng=Math.random,applyGift=false){
  assertTurn(st,seat);const pending=st.pending;assert(pending&&pending.view.seat===seat,'Tira primer el dau.');
  const v=pending.view;assert(!(v.stage==='die'&&physicalMode(st)),'Introdueix el segon resultat del dau físic.');const o=pending.outcome,t=o.last,p=st.players[seat],r=BY[p.racer],bump=()=>{v.at=Date.now()};
+ assert(applyGift?v.stage==='giftRead':v.stage!=='giftRead',applyGift?'No hi ha cap regal obert pendent.':'Llegeix el regal i prem Aplica el regal.');
+ let gift=null;if(applyGift){gift=pending.giftPlan;assert(gift&&st.players[gift.target].pos===gift.pos,'Aquest regal ja no està pendent.');v.giftPreview=null;v.save=null;pending.giftPlan=null;v.stage=gift.chain?'chainTile':'tile';}
  const showMove=()=>{v.stage=pending.fork?'route':'move';v.die=t.die;v.power=null;if(pending.fork){v.route=pending.fork;v.distance=null;v.notes=[]}else{v.distance=t.landing-t.before;v.notes=t.preNotes.slice()}bump()};
  const moveTo=(pos,positions,notes)=>{
    const before=p.pos,oldPositions=st.players.map(q=>q.pos);
@@ -379,9 +415,10 @@ function stage(st,seat,rng=Math.random){
    moveTo(t.collisionAt,t.collisionPositions,t.collisionNotes);v.stage=t.tile?'tile':'pass';v.tile=t.tile||null;v.notes=t.collisionNotes.slice();v.podiumComplete=v.stage==='pass'&&o.phase==='raceEnd';bump();if(v.stage==='pass')queueChainTile(st,pending,'pass');return
  }
  if(v.stage==='tile'){
+   if(t.tile==='surprise'&&!gift){openGift(st,pending,rng);return}
    const giftBefore=p.pos;markTile(pending,seat,giftBefore);p.meteorShield=!!o.players[seat].meteorShield;
    moveTo(t.tileAt??t.after,t.tilePositions||o.players.map(q=>q.pos),t.tileNotes||t.notes.slice(t.preNotes.length+t.collisionNotes.length));
-   if(t.tile==='surprise')v.giftResult={delta:p.pos-giftBefore,effect:t.effect,at:Date.now()};
+   if(t.tile==='surprise')v.giftResult={delta:p.pos-giftBefore,effect:t.effect,at:Date.now(),target:seat};
    v.stage=t.postNotes?.length?'postCollision':'pass';v.collision=t.postNotes?.join(' · ')||null;v.notes=st.last.notes.slice();v.tile=null;v.podiumComplete=v.stage==='pass'&&o.phase==='raceEnd';bump();if(v.stage==='pass')queueChainTile(st,pending,'pass');return
  }
  if(v.stage==='postCollision'){
@@ -390,8 +427,8 @@ function stage(st,seat,rng=Math.random){
  if(v.stage==='extraCollision'){
    const extra=pending.extraContact;moveTo(extra.positions[seat],extra.positions,extra.notes);v.stage=extra.nextStage;v.notes=extra.notes.slice();v.collision=null;v.podiumComplete=o.phase==='raceEnd';pending.extraContact=null;bump();queueChainTile(st,pending,v.stage);return
  }
- if(v.stage==='chainTile'){applyChainTile(st,pending,rng,moveTo);return}
- if(v.stage==='worldEvent'){applyWorldEvent(st,pending);return}
+ if(v.stage==='chainTile'){if(v.tile==='surprise'&&!gift){openGift(st,pending,rng,true);return}const saved=pending.savedChainMud;pending.savedChainMud=null;applyChainTile(st,pending,rng,moveTo,gift||saved);return}
+ if(v.stage==='worldEvent'){if(startWorldSaves(st))return;applyWorldEvent(st,pending);return}
  if(v.stage==='pass'||v.stage==='worldEventResult'){
    if(queueChainTile(st,pending,v.stage))return;
    if(v.stage==='pass'&&queueWorldEvent(st,pending,rng))return;
@@ -407,7 +444,7 @@ function stage(st,seat,rng=Math.random){
 // and resolve separately from ordinary movement and landing effects.
 const rivalLabels={push:'Empenta trapella',swap:'Canvi de lloc'};
 function rivalOptions(st,seat){
- const v=st.pending?.view||st.pending,p=st.players[seat],len=TRACKS[st.track].length;
+ const v=st.pending?.view||st.pending,p=st.players[seat],len=trackFor(st).length;
  if(st.phase!=='race'||st.turn!==seat||v?.stage!=='pass'||v.podiumComplete||!p||p.trickUsed||p.pos>=len)return [];
  return st.players.flatMap((q,i)=>{
   if(i===seat||isFinished(st,i)||q.pos>=len)return [];
@@ -445,6 +482,59 @@ function react(st,seat,decision){
 function next(st){assert(st.phase==='raceEnd','La cursa encara no ha acabat.');if(st.race+1>=st.rounds){st.phase='gameOver';st.turn=-1;log(st,'Les quatre curses s’han acabat!');return}st.race++;st.track=st.race%TRACKS.length;st.phase='choose';st.last=null;st.pending=null;st.armed=false;st.raceTurns=0;st.worldEvents=[];st.players.forEach(p=>{p.choice=null;p.pos=0;p.racer=null;p.powerUsed=false;p.meteorShield=false;p.trickUsed=false;p.routeSpent=[];p.turns=0});st.finish=[];log(st,'Nova pista! Trieu un atleta que encara no hagi corregut.')}
 // The contact and special-square stages already require their own explicit
 // action. Name the power involved without exposing a hidden gift outcome.
+function offerSave(st,target,source,name,delta){
+ const v=st.pending.view;
+ if(st.savesEnabled===false||delta>=0)return false;
+ v.save={target,source,name,delta,physical:physicalMode(st)};return true;
+}
+function maybeMudSave(st){
+ const p=st.pending,v=p?.view;if(!v||st.savesEnabled===false||!['tile','chainTile'].includes(v.stage)||v.tile!=='mud')return;
+ const target=v.tileTarget??v.seat,player=st.players[target],key=target+':'+player.pos;
+ if(p.savedTiles?.includes(key)||['ghost','dancer'].includes(player.racer)||player.racer==='meteor'&&player.meteorShield)return;
+ if(offerSave(st,target,'mud',eventInfo.mud.name,-Math.min(2,player.pos))){p.saveResume=v.stage;v.stage='saveRoll';v.at=Date.now()}
+}
+function rebuildSavedPrimary(st,pending,note){
+ const o=pending.outcome,t=o.last,seat=pending.view.seat;
+ o.players.forEach((q,i)=>{q.pos=st.players[i].pos;q.score=st.players[i].score});
+ o.finish=st.finish.slice();o.history=JSON.parse(JSON.stringify(st.history));o.phase=st.phase;o.turn=st.turn;o.log=st.log.slice();
+ t.effect=0;t.tileAt=st.players[seat].pos;t.tilePositions=o.players.map(q=>q.pos);
+ t.tileNotes=[note,eventInfo[t.tile].name+': 0'];t.postNotes=[];t.contactUsed=(t.preTileContactUsed||[]).slice();
+ t.notes=[...t.preNotes,...t.collisionNotes,...t.tileNotes];t.after=t.tileAt;
+ log(o,o.players[seat].name+' · '+BY[o.players[seat].racer].name+' · 🎲 '+t.die+' · '+t.notes.join(' · '));
+ scoreArrivals(o,seat);
+}
+function startWorldSaves(st){
+ const p=st.pending,v=p.view;if(st.savesEnabled===false||p.worldSavesDone)return false;
+ const next=v.worldEvent.changes.find(x=>x.delta<0&&!p.worldSaves?.includes(x.seat));
+ if(!next){p.worldSavesDone=true;return false}
+ offerSave(st,next.seat,'world',v.worldEvent.name,next.delta);v.stage='saveRoll';p.saveResume='worldEvent';v.at=Date.now();v.travel=0;return true;
+}
+function resolveSave(st,seat,value,rng){
+ const p=st.pending,v=p?.view,s=v?.save;
+ assert(st.phase==='race'&&v?.seat===st.turn&&s&&(seat===st.turn||seat===s.target),'Només pot salvar-se el corredor afectat o controlar-la el jugador del torn.');
+ assert(s&&(v.stage==='saveRoll'||v.stage==='giftRead'&&s.source==='gift'),'No hi ha cap tirada de salvació pendent.');
+ const physical=physicalMode(st);if(!physical)assert(value===undefined||value===null,'El dau virtual el resol el joc.');
+ const result=physical?checkedDie(value):die(rng),saved=result===6,note=st.players[s.target].name+(saved?' es salva amb un 6!':' no supera la salvació ('+result+').');
+ v.saveResult={...s,die:result,saved,at:Date.now(),note};v.saveResults=[...(v.saveResults||[]),v.saveResult];v.save=null;v.at=Date.now();v.travel=0;log(st,note);log(p.outcome,note);
+ if(s.source==='gift'){
+  v.stage='giftRead';if(saved){
+   const gift=p.giftPlan;gift.effect=0;gift.delta=0;gift.notes=[note,eventInfo.surprise.name+': 0'];
+   if(!gift.chain)rebuildSavedPrimary(st,p,note);
+   v.giftPreview={...v.giftPreview,originalEffect:v.giftPreview.effect,originalDelta:v.giftPreview.delta,effect:0,delta:0,notes:gift.notes.slice()};
+  }
+  return;
+ }
+ if(s.source==='mud'){
+  const key=s.target+':'+st.players[s.target].pos;p.savedTiles=[...(p.savedTiles||[]),key];
+  if(saved){if(p.saveResume==='tile')rebuildSavedPrimary(st,p,note);else p.savedChainMud={effect:0,shield:!!st.players[s.target].meteorShield,notes:[note,'Parany: 0']}}
+  v.stage=p.saveResume;return;
+ }
+ if(s.source==='world'){
+  p.worldSaves=[...(p.worldSaves||[]),s.target];
+  if(saved){const x=v.worldEvent.changes.find(x=>x.seat===s.target);x.delta=0;x.to=x.from}
+  v.stage='worldEvent';startWorldSaves(st);
+ }
+}
 function nameEffectPowers(st){
  const v=st.pending?.view;if(!v)return;
  v.effectPowers=[];
@@ -477,14 +567,16 @@ function act(st,actor,action,data={},rng=Math.random){const host=actor===-1;let 
  else if(action==='rerollPhysical'){checkSeat();physicalReroll(st,seat,data.value,rng)}
  else if(action==='riskRoll'){checkSeat();riskRoll(st,seat,data.value,rng)}
  else if(action==='step'){checkSeat();stage(st,seat,rng)}
+ else if(action==='giftApply'){checkSeat();stage(st,seat,rng,true)}
+ else if(action==='saveRoll'){checkSeat();resolveSave(st,seat,data.value,rng)}
  else if(action==='route'){checkSeat();chooseRoute(st,seat,String(data.path||''),rng)}
  else if(action==='challenge'){checkSeat();challenge(st,seat,String(data.kind||''),Number(data.target))}
  else if(action==='react'){checkSeat();react(st,seat,String(data.decision||''))}
  else if(action==='next'){assert(host,'La tele continua el concurs.');next(st)}
  else if(action==='restart'){assert(host&&st.phase==='gameOver','La partida encara no ha acabat.');const people=st.players.map(p=>({name:p.name,remote:p.remote}));Object.assign(st,newGame(),{rev:st.rev,diceMode:st.diceMode||'virtual'});people.forEach(p=>addPlayer(st,p.name,p.remote))}
  else throw Error('Acció no vàlida.');
- nameEffectPowers(st);st.rev++;return st
+ maybeMudSave(st);nameEffectPowers(st);st.rev++;return st
 }
 function publicView(st,actor){const v=JSON.parse(JSON.stringify(st));delete v.deck;delete v.draftOrder;if(v.pending)v.pending=v.pending.view;v.players=v.players.map((p,i)=>({...p,ready:!!p.choice,choice:actor===i?p.choice:null}));v.actor=actor;return v}
-return{TRACKS,RACERS,BY,eventInfo,WORLD_EVENTS,newGame,addPlayer,act,publicView,shuffle,die,rivalOptions,rivalLabels};
+return{TRACKS,trackFor,RACERS,BY,eventInfo,WORLD_EVENTS,newGame,addPlayer,act,publicView,shuffle,die,rivalOptions,rivalLabels};
 });

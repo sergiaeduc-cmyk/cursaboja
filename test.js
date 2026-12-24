@@ -4,11 +4,12 @@ const E=require('./game.js'),S=require('./server.js');
 function rng(seed){return()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}}
 function fullRoll(g,seat,power,rand,duels=false){
  E.act(g,seat,'roll',{power},rand);let steps=0;while(g.pending){
-  if(g.pending.view.stage==='route'){E.act(g,seat,'route',{path:duels&&rand()<.52?'risk':'safe'},rand);assert(++steps<14);continue}
-  if(g.pending.view.stage==='routeRoll'){E.act(g,seat,'riskRoll',{},rand);assert(++steps<14);continue}
+  if(g.pending.view.stage==='route'){E.act(g,seat,'route',{path:duels&&rand()<.52?'risk':'safe'},rand);assert(++steps<32);continue}
+  if(g.pending.view.stage==='saveRoll'){E.act(g,seat,'saveRoll',{},rand);assert(++steps<32);continue}
+  if(g.pending.view.stage==='routeRoll'){E.act(g,seat,'riskRoll',{},rand);assert(++steps<32);continue}
   const moves=duels?E.rivalOptions(g,seat):[];
   if(moves.length&&rand()<.6){const m=moves[Math.floor(rand()*moves.length)];E.act(g,seat,'challenge',m,rand);assert.equal(g.pending.view.stage,'duel');E.act(g,m.target,'react',{decision:g.pending.view.duel.canBlock&&rand()<.5?'block':'accept'},rand)}
-  else E.act(g,seat,'step',{},rand);assert(++steps<14)
+  else E.act(g,seat,g.pending.view.stage==='giftRead'?'giftApply':'step',{},rand);assert(++steps<32)
  }
 }
 test('38 original powers, four distinct race tracks',()=>{assert.equal(E.RACERS.length,38);assert.equal(new Set(E.RACERS.map(r=>r.id)).size,38);assert.equal(E.TRACKS.length,4);for(const r of E.RACERS)assert(r.name&&r.power&&r.desc&&r.icon);});
@@ -58,7 +59,7 @@ test('real HTTP: room code, join, both devices, secret choice, refresh, stale ro
   assert.equal((await req({op:'state',...hc},'https://unknown.example'))[0],403);assert.equal((await call({op:'state',...hc})).state.rev,rev+1);
   let progress=moved.state;assert(progress.pending);assert.equal(progress.players[progress.turn].pos,0);assert.equal(progress.pending.outcome,undefined);
   while(progress.pending){const oldTurn=progress.turn,oldRev=progress.rev;assert.equal((await req({op:'action',...wrong,rev:oldRev,action:'step',data:{}}))[0],400);
-   const next=await call({op:'action',...current,rev:oldRev,action:progress.pending.stage==='route'?'route':'step',data:progress.pending.stage==='route'?{path:'safe'}:{}});progress=next.state;assert.equal(progress.rev,oldRev+1);const synced=(await call({op:'state',...hc})).state;assert.deepEqual(synced.pending,progress.pending);assert.deepEqual(synced.players.map(p=>p.pos),progress.players.map(p=>p.pos));if(progress.pending)assert.equal(progress.turn,oldTurn)}
+   const next=await call({op:'action',...current,rev:oldRev,action:progress.pending.stage==='route'?'route':progress.pending.stage==='giftRead'?'giftApply':'step',data:progress.pending.stage==='route'?{path:'safe'}:{}});progress=next.state;assert.equal(progress.rev,oldRev+1);const synced=(await call({op:'state',...hc})).state;assert.deepEqual(synced.pending,progress.pending);assert.deepEqual(synced.players.map(p=>p.pos),progress.players.map(p=>p.pos));if(progress.pending)assert.equal(progress.turn,oldTurn)}
   assert.notEqual(progress.turn,moved.state.turn);
   await call({op:'close',...hc});assert.equal((await req({op:'state',...ac}))[0],400)
  }finally{await new Promise(r=>S.server.close(r))}
@@ -72,12 +73,12 @@ test('local UI via actual application entry script: lobby, selection, races, res
  const css=fs.readFileSync(__dirname+'/style.css','utf8');assert(css.includes('.token-flight-layer')&&css.includes('z-index:200'));
  async function click(action,data={}){await events.click({target:{closest:()=>({dataset:{action,...data},disabled:false})},preventDefault(){}})}
  assert(app.innerHTML.includes('CURSA'));assert(app.innerHTML.includes('racer-art'));await click('local');inputs['#playerName']={value:'Test A'};await click('add');inputs['#playerName'].value='Test B';await click('add');assert(app.innerHTML.includes('Test B'));await click('startQuick');
- let game=()=>JSON.parse(storage.get('cursa-boja-local-v1'));for(let race=0;race<4;race++){assert(app.innerHTML.includes('Qui s’atreveix'));for(let i=0;i<2;i++){let p=game().players[i];await click('choose',{seat:i,id:p.team.find(id=>!p.used.includes(id))})}assert(app.innerHTML.includes('board-shell'));assert(app.innerHTML.includes('world-art'));assert(app.innerHTML.includes('event-art'));assert(app.innerHTML.includes('dice-art'));assert.equal((app.innerHTML.match(/data-pos=/g)||[]).length,32);let loops=0;while(game().phase==='race'){await click('roll',{seat:game().turn});let steps=0;while(game().pending){if(game().pending.view.stage==='route'){assert(app.innerHTML.includes('BIFURCACIÓ'));await click('route',{seat:game().turn,path:'safe'})}else await click('step',{seat:game().turn});assert(++steps<14)}assert(++loops<500)}assert(app.innerHTML.includes('Podi de'));await click('next')}
+ let game=()=>JSON.parse(storage.get('cursa-boja-local-v1'));for(let race=0;race<4;race++){assert(app.innerHTML.includes('Qui s’atreveix'));for(let i=0;i<2;i++){let p=game().players[i];await click('choose',{seat:i,id:p.team.find(id=>!p.used.includes(id))})}assert(app.innerHTML.includes('board-shell'));assert(app.innerHTML.includes('world-art'));assert(app.innerHTML.includes('event-art'));assert(app.innerHTML.includes('dice-art'));assert.equal((app.innerHTML.match(/data-pos=/g)||[]).length,32);let loops=0;while(game().phase==='race'){await click('roll',{seat:game().turn});let steps=0;while(game().pending){if(game().pending.view.stage==='route'){assert(app.innerHTML.includes('BIFURCACIÓ'));await click('route',{seat:game().turn,path:'safe'})}else await click(game().pending.view.stage==='giftRead'?'giftApply':game().pending.view.stage==='saveRoll'?'saveRoll':'step',{seat:game().turn});assert(++steps<32)}assert(++loops<500)}assert(app.innerHTML.includes('Podi de'));await click('next')}
  assert(app.innerHTML.includes('Classificació general'));assert.equal(game().phase,'gameOver');await click('restart');assert.equal(game().phase,'lobby');
  storage.set('cursa-boja-local-v1',JSON.stringify(duelFixture()));await click('resumeLocal');assert(app.innerHTML.includes('Intercanvia'));assert(app.innerHTML.includes('Empenta'));
  await click('challenge',{seat:0,target:1,kind:'swap'});assert(app.innerHTML.includes('DUEL DE PICARDIA'));assert(app.innerHTML.includes('Bloqueja i gasta'));
  await click('react',{seat:1,decision:'accept'});assert(app.innerHTML.includes('PICARDIA RESOLTA'));assert.equal(game().players[0].pos,8);await click('step',{seat:0});assert.equal(game().turn,1);
- const gift=routeFixture(0,'robot',19);let ds=[0,.9];E.act(gift,0,'roll',{},()=>ds.shift());E.act(gift,0,'step');storage.set('cursa-boja-local-v1',JSON.stringify(gift));await click('resumeLocal');assert(app.innerHTML.includes('Un regal misteriós!'));assert(app.innerHTML.includes('Obre el regal!'));await click('step',{seat:0});assert(app.innerHTML.includes('Avança 3 caselles'));assert(app.innerHTML.includes('gift-stage opened'));
+ const gift=routeFixture(0,'robot',19);let ds=[0,.9];E.act(gift,0,'roll',{},()=>ds.shift());E.act(gift,0,'step');storage.set('cursa-boja-local-v1',JSON.stringify(gift));await click('resumeLocal');assert(app.innerHTML.includes('Un regal misteriós!'));assert(app.innerHTML.includes('Obre el regal!'));await click('step',{seat:0});assert(app.innerHTML.includes('Avança 3 caselles'));assert(app.innerHTML.includes('gift-stage reading opened'));assert(app.innerHTML.includes('Aplica el regal'));assert.equal(game().pending.view.stage,'giftRead');assert.equal(game().players[0].pos,20);await click('giftApply',{seat:0});assert.equal(game().players[0].pos,23);
  const fork=routeFixture();E.act(fork,0,'roll',{},()=>0);storage.set('cursa-boja-local-v1',JSON.stringify(fork));await click('resumeLocal');assert(app.innerHTML.includes('BIFURCACIÓ'));assert(app.innerHTML.includes('Trampolí tropical'));await click('route',{seat:0,path:'safe'});assert(app.innerHTML.includes('Camí segur'));assert(app.innerHTML.includes('move-target'));
  const pg=routeFixture(0,'bounce',6);pg.diceMode='physical';storage.set('cursa-boja-local-v1',JSON.stringify(pg));await click('resumeLocal');assert(app.innerHTML.includes('Tira el dau físic'));assert(app.innerHTML.includes('He tret 2'));await click('roll',{seat:0,value:1});assert(app.innerHTML.includes('Segona tirada de Boti'));await click('rerollPhysical',{seat:0,value:4});assert(app.innerHTML.includes('BIFURCACIÓ'));await click('route',{seat:0,path:'risk'});assert(app.innerHTML.includes('Tireu el dau de la drecera'));assert(app.innerHTML.includes('He tret 6'));await click('riskRoll',{seat:0,value:6});assert(app.innerHTML.includes('Dau de la drecera: 6'));assert(app.innerHTML.includes('cube-viewport'));assert(game().pending.view.distance===8);
  console.log('Complete local UI flow rendered, including physical first/second dice, route choices, duel and gift reveal.')
@@ -94,7 +95,7 @@ test('visual 2.0: all 38 hand-drawn SVGs, 4 original landscapes, 5 event icons, 
 });
 
 test('tabletop stages: active decision, die, movement, tile, pass, no hidden outcome or turn bypass',()=>{
- const g=E.newGame();E.addPlayer(g,'A');E.addPlayer(g,'B');g.phase='race';g.turn=0;g.players[0].racer='dragon';g.players[1].racer='ghost';
+ const g=E.newGame();g.savesEnabled=false;E.addPlayer(g,'A');E.addPlayer(g,'B');g.phase='race';g.turn=0;g.players[0].racer='dragon';g.players[1].racer='ghost';
  E.act(g,0,'arm');assert(g.armed);assert(!g.players[0].powerUsed);E.act(g,0,'disarm');assert(!g.armed);E.act(g,0,'arm');
  E.act(g,0,'roll',{},()=>0);assert.equal(g.players[0].pos,0);assert.equal(g.turn,0);assert.equal(g.pending.view.die,1);assert.equal(g.pending.view.distance,5);
  assert.equal(E.publicView(g,1).pending.outcome,undefined);assert.equal(E.publicView(g,0).pending.stage,'move');assert.throws(()=>E.act(g,0,'roll'));assert.throws(()=>E.act(g,1,'step'));
@@ -103,15 +104,15 @@ test('tabletop stages: active decision, die, movement, tile, pass, no hidden out
  E.act(g,0,'step');assert.equal(g.pending,null);assert.equal(g.turn,1);assert.equal(g.players[0].pos,7);
 });
 test('Boti reroll and surprise are revealed separately, collision waits for human',()=>{
- const g=E.newGame();E.addPlayer(g,'A');E.addPlayer(g,'B');g.phase='race';g.turn=0;g.players[0].racer='bounce';g.players[1].racer='kangaroo';g.players[0].pos=17;g.players[1].pos=22;
+ const g=E.newGame();g.savesEnabled=false;E.addPlayer(g,'A');E.addPlayer(g,'B');g.phase='race';g.turn=0;g.players[0].racer='bounce';g.players[1].racer='kangaroo';g.players[0].pos=17;g.players[1].pos=22;
  let dice=[0,.4,.99];E.act(g,0,'roll',{},()=>dice.shift());assert.equal(g.pending.view.stage,'die');assert.equal(g.pending.view.die,1);assert.equal(g.players[0].pos,17);
  E.act(g,0,'step');assert.equal(g.pending.view.die,3);assert.equal(g.pending.view.stage,'move');E.act(g,0,'step');assert.equal(g.players[0].pos,20);assert.equal(g.pending.view.stage,'tile');
- E.act(g,0,'step');assert.equal(g.players[0].pos,23);assert.equal(g.pending.view.stage,'pass');E.act(g,0,'step');assert.equal(g.turn,1);
+ E.act(g,0,'step');assert.equal(g.pending.view.stage,'giftRead');E.act(g,0,'giftApply');assert.equal(g.players[0].pos,23);assert.equal(g.pending.view.stage,'pass');E.act(g,0,'step');assert.equal(g.turn,1);
  g.players[1].pos=22;E.act(g,1,'roll',{},()=>0);if(g.pending.view.stage==='route')E.act(g,1,'route',{path:'safe'});E.act(g,1,'step');assert.equal(g.players[1].pos,23);assert.equal(g.pending.view.stage,'collision');E.act(g,1,'step');assert.equal(g.players[1].pos,25);assert.equal(g.pending.view.stage,'pass');
 });
 
 function duelFixture(){
- const g=E.newGame();E.addPlayer(g,'A');E.addPlayer(g,'B');E.addPlayer(g,'C');g.phase='race';g.turn=0;
+ const g=E.newGame();g.savesEnabled=false;E.addPlayer(g,'A');E.addPlayer(g,'B');E.addPlayer(g,'C');g.phase='race';g.turn=0;
  Object.assign(g.players[0],{racer:'ghost',pos:6});Object.assign(g.players[1],{racer:'detective',pos:8});Object.assign(g.players[2],{racer:'cat',pos:20});
  E.act(g,0,'roll',{},()=>0);if(g.pending.view.stage==='route')E.act(g,0,'route',{path:'safe'});E.act(g,0,'step');assert.equal(g.players[0].pos,7);assert.equal(g.pending.view.stage,'pass');return g;
 }
@@ -149,7 +150,7 @@ test('real HTTP: only the targeted phone can block or accept, TV synchronizes th
 });
 
 function routeFixture(track=0,racer='ghost',pos=null){
- const g=E.newGame();E.addPlayer(g,'A');E.addPlayer(g,'B');g.phase='race';g.turn=0;g.track=track;
+ const g=E.newGame();g.savesEnabled=false;E.addPlayer(g,'A');E.addPlayer(g,'B');g.phase='race';g.turn=0;g.track=track;
  const f=E.TRACKS[track].forks[0];Object.assign(g.players[0],{racer,pos:pos??f.pos-1});Object.assign(g.players[1],{racer:'ghost',pos:0});return g;
 }
 test('all eight junctions: safe and risky paths preserve original die, positive and negative outcomes, one decision each',()=>{
@@ -158,20 +159,20 @@ test('all eight junctions: safe and risky paths preserve original die, positive 
    const g=routeFixture(track,'ghost',f.pos-1);E.act(g,0,'roll',{},()=>.2);assert.equal(g.pending.view.stage,'route');assert.equal(g.pending.view.route.pos,f.pos);assert.equal(g.pending.view.die,2);assert.equal(g.players[0].pos,f.pos-1);
    assert.equal(E.publicView(g,1).pending.outcome,undefined);assert.equal(E.publicView(g,1).pending.draws,undefined);assert.throws(()=>E.act(g,1,'route',{path}));assert.throws(()=>E.act(g,0,'step'));assert.throws(()=>E.act(g,0,'route',{path:'invalid'}));
    E.act(g,0,'route',{path},()=>risk);if(path==='risk'){assert.equal(g.pending.view.stage,'routeRoll');assert.equal(g.pending.view.routeResult,undefined);assert.throws(()=>E.act(g,0,'step'));assert.throws(()=>E.act(g,1,'riskRoll'));E.act(g,0,'riskRoll',{},()=>risk)}assert.equal(g.pending.view.die,2);assert.equal(g.pending.view.routeResult.effect,expected);assert.equal(g.pending.view.distance,Math.min(31-(f.pos-1),Math.max(0,2+expected)));assert.throws(()=>E.act(g,0,'route',{path:'safe'}));
-   E.act(g,0,'step');assert(g.players[0].routeSpent.includes(f.pos));while(g.pending)E.act(g,0,'step');assert.notEqual(g.turn,0);
+   E.act(g,0,'step');assert(g.players[0].routeSpent.includes(f.pos));while(g.pending)E.act(g,0,g.pending.view.stage==='giftRead'?'giftApply':'step');assert.notEqual(g.turn,0);
   }
  }
 });
 test('route replays Boti second die and changes actual special-tile landing',()=>{
  let g=routeFixture(0,'bounce',6),vals=[0,.4];E.act(g,0,'roll',{},()=>vals.shift());assert.equal(g.pending.view.stage,'die');E.act(g,0,'step');assert.equal(g.pending.view.stage,'route');assert.equal(g.pending.view.die,3);
  E.act(g,0,'route',{path:'risk'});assert.equal(g.pending.view.stage,'routeRoll');E.act(g,0,'riskRoll',{},()=>0);assert.equal(g.pending.view.die,3);assert.equal(g.pending.view.distance,1);E.act(g,0,'step');assert.equal(g.players[0].pos,7);
- while(g.pending)E.act(g,0,'step');
+ while(g.pending)E.act(g,0,g.pending.view.stage==='giftRead'?'giftApply':'step');
  g=routeFixture(0,'ghost',6);E.act(g,0,'roll',{},()=>0);assert.equal(g.pending.view.stage,'route');E.act(g,0,'route',{path:'safe'},()=>{throw Error('safe path must not draw a new risk die')});assert.equal(g.pending.view.distance,1);
 });
 test('surprise remains wrapped until manual opening, reports actual result and retains turn',()=>{
  for(const [rand,delta] of [[.1,-1],[.3,1],[.6,2],[.9,3]]){
   let g=routeFixture(0,'robot',19),vals=[0,rand];E.act(g,0,'roll',{},()=>vals.shift());E.act(g,0,'step');assert.equal(g.pending.view.stage,'tile');assert.equal(g.pending.view.tile,'surprise');assert.equal(g.pending.view.giftResult,undefined);assert.equal(g.players[0].pos,20);
-  E.act(g,0,'step');assert.equal(g.pending.view.giftResult.delta,delta);assert.equal(g.players[0].pos,20+delta);assert.equal(g.pending.view.stage,'pass');assert.equal(g.turn,0);E.act(g,0,'step');assert.equal(g.turn,1)
+  E.act(g,0,'step');assert.equal(g.pending.view.stage,'giftRead');assert.equal(g.pending.view.giftPreview.delta,delta);assert.equal(g.players[0].pos,20);E.act(g,0,'giftApply');assert.equal(g.pending.view.giftResult.delta,delta);assert.equal(g.players[0].pos,20+delta);assert.equal(g.pending.view.stage,'pass');assert.equal(g.turn,0);E.act(g,0,'step');assert.equal(g.turn,1)
  }
 });
 test('live HTTP stages: route decision authenticated and hidden, then gift opening synchronized',async()=>{
@@ -187,7 +188,7 @@ test('live HTTP stages: route decision authenticated and hidden, then gift openi
   const duplicate=await call({op:'action',...ac,rev:before.state.rev,action:'route',data:{path:'risk'}});assert(duplicate.stale);
   const gift=routeFixture(0,'robot',19),ds=[0,.9];E.act(gift,0,'roll',{},()=>ds.shift());E.act(gift,0,'step');S.rooms.get(code).state=gift;
   const hidden=await call({op:'state',...ac});assert.equal(hidden.state.pending.tile,'surprise');assert.equal(hidden.state.pending.giftResult,undefined);
-  const opened=await call({op:'action',...ac,rev:hidden.state.rev,action:'step',data:{}});assert.equal(opened.state.pending.giftResult.delta,3);const screened=await call({op:'state',...hc});assert.equal(screened.state.pending.giftResult.delta,3);assert.equal(screened.state.players[0].pos,23);assert.equal(screened.state.turn,0);await call({op:'close',...hc});
+  const opened=await call({op:'action',...ac,rev:hidden.state.rev,action:'step',data:{}});assert.equal(opened.state.pending.giftPreview.delta,3);assert.equal(opened.state.players[0].pos,20);const applied=await call({op:'action',...ac,rev:opened.state.rev,action:'giftApply',data:{}});assert.equal(applied.state.pending.giftResult.delta,3);const screened=await call({op:'state',...hc});assert.equal(screened.state.pending.giftResult.delta,3);assert.equal(screened.state.players[0].pos,23);assert.equal(screened.state.turn,0);await call({op:'close',...hc});
  }finally{await new Promise(r=>S.server.close(r))}
 });
 
@@ -224,7 +225,7 @@ test('physical-dice mode completes entire tournaments for 2–8 players',()=>{
    let t=0;while(g.phase==='race'){
     const seat=g.turn,p=g.players[seat],active=E.BY[p.racer].active&&!p.powerUsed&&random()<.3;
     if(active)E.act(g,seat,'arm');E.act(g,seat,'roll',active&&p.racer==='chameleon'?{}:{value:d()},random);
-    let steps=0;while(g.pending){const v=g.pending.view;if(v.stage==='die')E.act(g,seat,'rerollPhysical',{value:d()},random);else if(v.stage==='route')E.act(g,seat,'route',{path:random()<.5?'safe':'risk'},random);else if(v.stage==='routeRoll')E.act(g,seat,'riskRoll',{value:d()},random);else E.act(g,seat,'step',{},random);assert(++steps<15)}
+    let steps=0;while(g.pending){const v=g.pending.view;if(v.stage==='die')E.act(g,seat,'rerollPhysical',{value:d()},random);else if(v.stage==='route')E.act(g,seat,'route',{path:random()<.5?'safe':'risk'},random);else if(v.stage==='routeRoll')E.act(g,seat,'riskRoll',{value:d()},random);else if(v.stage==='saveRoll')E.act(g,seat,'saveRoll',{value:d()},random);else E.act(g,seat,v.stage==='giftRead'?'giftApply':'step',{},random);assert(++steps<32)}
     assert(++t<600);assert(g.players.every(x=>Number.isInteger(x.pos)&&x.pos>=0&&x.pos<=31))
    }
    assert.equal(g.finish.length,Math.min(3,count));E.act(g,-1,'next',{},random)
@@ -262,7 +263,7 @@ test('2.7 actual UI: explicit passive power button before movement, panoramic bo
  const events={},storage=new Map(),app={innerHTML:'',className:'',querySelectorAll:()=>[],addEventListener:(k,fn)=>events[k]=fn};
  const ctx=vm.createContext({document:{querySelector:s=>s==='#app'?app:null,title:''},location:{protocol:'file:',search:'',origin:'null'},URLSearchParams,localStorage:{getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)},console,setTimeout,clearTimeout,Math,Date});ctx.globalThis=ctx;ctx.window=ctx;ctx.matchMedia=()=>({matches:true});
  for(const name of ['game.js','art.js','app.js'])vm.runInContext(fs.readFileSync(__dirname+'/'+name,'utf8'),ctx);
- const g=E.newGame();E.addPlayer(g,'A');E.addPlayer(g,'B');g.phase='race';g.turn=0;g.diceMode='physical';Object.assign(g.players[0],{pos:11,racer:'yeti'});Object.assign(g.players[1],{pos:15,racer:'ghost'});
+ const g=E.newGame();g.savesEnabled=false;E.addPlayer(g,'A');E.addPlayer(g,'B');g.phase='race';g.turn=0;g.diceMode='physical';Object.assign(g.players[0],{pos:11,racer:'yeti'});Object.assign(g.players[1],{pos:15,racer:'ghost'});
  storage.set('cursa-boja-local-v1',JSON.stringify(g));const read=()=>JSON.parse(storage.get('cursa-boja-local-v1'));
  async function click(action,data={}){await events.click({target:{closest:()=>({dataset:{action,...data},disabled:false})},preventDefault(){}})}
  await click('resumeLocal');assert(app.className.includes('race-mode'));assert.equal((app.innerHTML.match(/data-pos=/g)||[]).length,32);assert(!app.innerHTML.includes('El comentarista'));assert(!app.innerHTML.includes('Podi provisional'));
@@ -270,4 +271,15 @@ test('2.7 actual UI: explicit passive power button before movement, panoramic bo
  await click('step',{seat:0});assert(app.innerHTML.includes('PODER ACTIVAT'));assert(app.innerHTML.includes('Mou 3 caselles'));assert.equal(read().players[0].pos,11);
  await click('step',{seat:0});assert.equal(read().players[0].pos,14);
  const css=fs.readFileSync(__dirname+'/style.css','utf8');for(const selector of ['.race-mode .visual2 .cell','.impact-ring','.impact-particle','.impact-block','.impact-swap','.power-ready .power-orb'])assert(css.includes(selector),selector);
+});
+
+test('Generated race tracks are reproducible, varied and fair, with 5–7 cells and 3–4 distinct types outside forks/start/finish',()=>{
+ function layout(seed){const rand=rng(seed),g=E.newGame();E.addPlayer(g,'A');E.addPlayer(g,'B');E.act(g,-1,'start',{mode:'quick'},rand);const all=[];
+ for(let i=0;i<4;i++){for(let j=0;j<2;j++)E.act(g,j,'choose',{id:g.players[j].team.find(id=>!g.players[j].used.includes(id))},rand);
+ const track=E.trackFor(g),entries=Object.entries(track.events),types=new Set(entries.map(e=>e[1]));
+ assert(entries.length>=5&&entries.length<=7);assert(types.size>=3&&types.size<=4);for(const type of ['boost','mud','surprise'])assert(types.has(type));
+ for(const [pos] of entries){assert(+pos>=3&&+pos<30);assert(!track.forks.some(f=>f.pos===+pos));}
+ assert.deepEqual(E.trackFor(E.publicView(g,0)).events,track.events);all.push(track.events);g.phase='raceEnd';E.act(g,-1,'next');
+ }return all}
+ assert.deepEqual(layout(42),layout(42));assert.notDeepEqual(layout(42),layout(43));
 });
