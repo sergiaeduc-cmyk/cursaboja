@@ -2,10 +2,10 @@
 (function(root,factory){const game=factory();if(typeof module==='object')module.exports=game;else root.CursaBoja=game})(typeof globalThis!=='undefined'?globalThis:this,function(){
 'use strict';
 const TRACKS=[
- {name:'Neó Tropical',theme:'neon',icon:'🌴',length:31,events:{5:'boost',10:'mud',15:'boost',20:'surprise',26:'boost'}},
- {name:'El Volcà Trapella',theme:'volcano',icon:'🌋',length:31,events:{4:'mud',8:'boost',12:'surprise',17:'mud',22:'boost',27:'surprise'}},
- {name:'Glacera Galàctica',theme:'ice',icon:'🧊',length:31,events:{3:'ice',7:'boost',11:'ice',16:'mud',21:'ice',25:'surprise',29:'boost'}},
- {name:'La Lluna Boja',theme:'space',icon:'🪐',length:31,events:{4:'boost',9:'surprise',13:'mud',18:'portal',23:'surprise',28:'mud'}}
+ {name:'Neó Tropical',theme:'neon',icon:'🌴',length:31,events:{5:'boost',10:'mud',15:'boost',20:'surprise',26:'boost'},forks:[{pos:7,safe:'Passeig de les palmeres',risky:'Trampolí tropical',icon:'🏄',good:4,bad:2},{pos:23,safe:'Camí de la platja',risky:'Drecera de la cascada',icon:'💦',good:4,bad:2}]},
+ {name:'El Volcà Trapella',theme:'volcano',icon:'🌋',length:31,events:{4:'mud',8:'boost',12:'surprise',17:'mud',22:'boost',27:'surprise'},forks:[{pos:7,safe:'Camí del basalt',risky:'Túnel de lava',icon:'🌋',good:5,bad:3},{pos:24,safe:'Passera de pedra',risky:'Geiser de foc',icon:'🔥',good:5,bad:3}]},
+ {name:'Glacera Galàctica',theme:'ice',icon:'🧊',length:31,events:{3:'ice',7:'boost',11:'ice',16:'mud',21:'ice',25:'surprise',29:'boost'},forks:[{pos:8,safe:'Sender de neu',risky:'Tobogan de gel',icon:'🛷',good:3,bad:1},{pos:23,safe:'Pont de neu',risky:'Vora de l’allau',icon:'❄️',good:4,bad:2}]},
+ {name:'La Lluna Boja',theme:'space',icon:'🪐',length:31,events:{4:'boost',9:'surprise',13:'mud',18:'portal',23:'surprise',28:'mud'},forks:[{pos:7,safe:'Passarel·la lunar',risky:'Portal inestable',icon:'🪐',good:5,bad:3},{pos:24,safe:'Òrbita estable',risky:'Salt gravitatori',icon:'🚀',good:4,bad:2}]}
 ];
 const eventInfo={boost:{icon:'⚡',name:'Turbo',text:'+2 caselles'},mud:{icon:'🌀',name:'Parany',text:'−2 caselles'},ice:{icon:'❄️',name:'Gel',text:'+1 casella'},surprise:{icon:'🎁',name:'Sorpresa',text:'Entre −1 i +3'},portal:{icon:'🪐',name:'Portal',text:'+3 caselles'}};
 const entries=[
@@ -14,9 +14,9 @@ const entries=[
  ['turtle','Tortugueta Turbo','🐢','#7cce87','Sense presses','Mai avança menys de 3 caselles amb el dau.'],
  ['storm','Llampa','⚡','#f6d766','Descàrrega','Amb un 6, avança 3 caselles extra.'],
  ['ghost','Boo de Sucre','👻','#b7a4ff','Intangible','Els paranys i les sorpreses negatives no li afecten.'],
- ['kangaroo','Saltiró','🦘','#dc9a60','Saltar obstacles','Si acaba sobre un altre corredor, salta 2 caselles.'],
+ ['kangaroo','Saltiró','🦘','#dc9a60','Saltar obstacles','Si cau en una casella amb un altre corredor, salta 2 caselles.'],
  ['magnet','Imant-Man','🧲','#fa666e','Atracció','Si hi ha un rival 1–3 caselles al davant, avança 2 més.'],
- ['slime','Bava','🟢','#9be85a','Empenta enganxosa','Si aterra amb un rival, aquest retrocedeix una casella.'],
+ ['slime','Bava','🟢','#9be85a','Empenta enganxosa','Si aterra amb algun rival, el primer retrocedeix una casella.'],
  ['penguin','Pingu Gelat','🐧','#64caff','Mestre del gel','Les caselles de gel donen 3 caselles extra en lloc d’1.'],
  ['cheetah','Fletxa','🐆','#f1b64c','Ritme imparell','Amb un nombre imparell al dau, avança 1 més.'],
  ['clock','Cronobot','🤖','#a7bddd','Metronòmic','Cada segon torn propi, avança 2 caselles extra.'],
@@ -24,27 +24,27 @@ const entries=[
  ['pirate','Capità Patapum','🏴‍☠️','#f36575','Canó de confeti','Amb un 6, el rival més proper al davant retrocedeix 2 caselles.'],
  ['astro','Cosmonauta Cloc','👨‍🚀','#88baa6','Gravetat zero','Els portals li donen 5 caselles extra en lloc de 3.'],
  ['cat','Mèu Mèu','🐱','#fdbd8a','Tercera vida','Amb un 3, avança 3 caselles extra.'],
- ['ninja','Ninjo','🥷','#707bd8','Pas silenciós','Cada rival que supera en la tirada dona +1, màxim +2.'],
+ ['ninja','Ninjo','🥷','#707bd8','Pas silenciós','Cada rival que sobrepassa amb el dau (sense comptar els empatats a l’arribada) dona +1, màxim +2.'],
  ['unicorn','Unicorn Espurna','🦄','#fc9de0','Purpurina','Si encara no ha arribat a la meitat, avança 1 més.'],
  ['dragon','Drac Bruf','🐲','#f68a4b','Foc turbo','Un cop per cursa, activa el foc abans de tirar: +4 caselles.','active'],
  ['frog','Granotxa','🐸','#8bdb74','Salt inesperat','Amb un 1, avança 5 caselles en lloc d’1.'],
  ['octopus','Pop-Pop','🐙','#b27cf7','Abraçada múltiple','Si té dos o més rivals a 2 caselles o menys, guanya 2 caselles.'],
  ['wizard','Magí','🧙','#ab82e7','Teletransport','Un cop per cursa, abans de tirar, salta +4 caselles.','active'],
  ['robot','Robòtic 404','🦾','#83a9da','Codi 3-4','Amb un 3 o un 4, avança 2 més.'],
- ['fox','Guineu Flash','🦊','#f49a50','Sortida en grup','Si comparteix casella amb algú després de l’inici, guanya 2 caselles.'],
+ ['fox','Guineu Flash','🦊','#f49a50','Sortida en grup','Si comparteix casella després de la sortida (al principi del torn o quan hi arriba algú), avança 2 caselles. Una vegada per torn.'],
  ['snail','Cargol de Carreres','🐌','#92c78d','A poc a poc','Amb un 1 o un 2, avança 4 caselles.'],
  ['parrot','Loro Xerrameca','🦜','#f5c95d','Eco del dau','Amb un 1, copia l’última tirada si era superior.'],
- ['meteor','Meteorito','☄️','#fa8557','Impacte còsmic','Un cop per cursa, abans de tirar, activa +5 caselles i ignora el següent parany.','active'],
+ ['meteor','Meteorito','☄️','#fa8557','Impacte còsmic','Un cop per cursa, abans de tirar, activa +5 caselles i conserva un escut fins al següent parany o sorpresa negativa.','active'],
  ['chef','Xef Truita','👨‍🍳','#ffc68d','Doble ració','Amb un 2, avança 4 caselles extra.'],
  ['donut','Dònut Desbocat','🍩','#e8a4c9','Parell dolç','Amb un nombre parell al dau, avança 1 més.'],
  ['dancer','Ballaroc','🩰','#ed92bf','Pirueta','Si cau en un parany, l’esquiva i avança 1 més.'],
- ['drum','Tamborí','🥁','#efd277','Ritme contagiós','Si el corredor anterior ha tret un 6, guanya 2 caselles.'],
+ ['drum','Tamborí','🥁','#efd277','Ritme contagiós','Si la tirada anterior ha estat un 6 (la del corredor que acabava de jugar), guanya 2 caselles.'],
  ['beaver','Castor Fuster','🦫','#cda383','Ponteig','Si travessa algun parany sense caure-hi, avança 2 més.'],
  ['detective','Detectiu Pista','🔎','#84c9d3','Pista secreta','Si el moviment el deixa sobre una casella de sorpresa, suma 2 després de l’efecte.'],
  ['mummy','Mòmia Molla','🧻','#d9cd9f','Embenat elàstic','Amb un 1, en mou 3 i el rival més proper al davant perd 1 casella.'],
  ['chameleon','Camaleó Kiko','🦎','#63d4b8','Canvi de color','Un cop per cursa, tria una tirada de 6 en lloc del dau.','active'],
  ['witch','Bruixa de Bossa','🧹','#b38acb','Encant turbo','Les caselles turbo li donen +4 en lloc de +2.'],
- ['skate','Skate Pau','🛹','#6bd7e3','Esprint baixada','Quan supera almenys un rival amb el dau, avança 2 més.'],
+ ['skate','Skate Pau','🛹','#6bd7e3','Esprint baixada','Quan sobrepassa almenys un rival amb el dau, avança 2 més.'],
  ['oracle','Oracle Ovelleta','🐑','#dfd8ff','Profecia','Si el líder és almenys 6 caselles més endavant, avança 3 més.'],
  ['jelly','Gelatina DJ','🪩','#f8a5ff','Festa disco','Un cop per cursa, abans de tirar, activa +3 i el rival més proper enrere avança 1.','active']
 ];
@@ -56,24 +56,25 @@ function shuffle(a,rng){a=a.slice();for(let i=a.length-1;i>0;i--){const j=rand(r
 function assert(x,msg){if(!x)throw Error(msg)}
 function newGame(){return {phase:'lobby',rev:0,rounds:4,players:[],race:0,turn:-1,track:0,market:[],deck:[],draftOrder:[],draftIndex:0,finish:[],last:null,log:[],history:[],pending:null,armed:false,created:Date.now()}}
 function validName(name){return String(name||'').trim().replace(/\s+/g,' ').slice(0,20)}
-function addPlayer(st,name,remote=false){assert(st.phase==='lobby','La partida ja ha començat.');assert(st.players.length<8,'La sala és plena.');name=validName(name);assert(name.length>0,'Escriu un nom.');assert(!st.players.some(p=>p.name.toLocaleLowerCase()===name.toLocaleLowerCase()),'Aquest nom ja està ocupat.');const p={name,remote,team:[],used:[],choice:null,score:0,pos:0,racer:null,turns:0,powerUsed:false,trickUsed:false,color:colors[st.players.length]};st.players.push(p);return st.players.length-1}
+function addPlayer(st,name,remote=false){assert(st.phase==='lobby','La partida ja ha començat.');assert(st.players.length<8,'La sala és plena.');name=validName(name);assert(name.length>0,'Escriu un nom.');assert(!st.players.some(p=>p.name.toLocaleLowerCase()===name.toLocaleLowerCase()),'Aquest nom ja està ocupat.');const p={name,remote,team:[],used:[],choice:null,score:0,pos:0,racer:null,turns:0,powerUsed:false,meteorShield:false,trickUsed:false,routeSpent:[],color:colors[st.players.length]};st.players.push(p);return st.players.length-1}
 function log(st,text){st.log=[text,...st.log].slice(0,8)}
 function refill(st){while(st.market.length<6&&st.deck.length)st.market.push(st.deck.shift())}
 function start(st,rng,mode){assert(st.phase==='lobby','Ja heu començat.');assert(st.players.length>=2,'Calen almenys dos jugadors.');const n=st.players.length;st.deck=shuffle(RACERS.map(r=>r.id),rng);st.market=[];st.race=0;st.track=0;st.history=[];st.finish=[];st.last=null;st.log=[];st.players.forEach(p=>{p.team=[];p.used=[];p.score=0;p.choice=null;p.racer=null;p.pos=0})
  if(mode==='quick'){for(let i=0;i<4;i++)for(const p of st.players)p.team.push(st.deck.shift());st.phase='choose';st.turn=-1;log(st,'Els equips sorpresa ja estan repartits! Trieu corredor.');return}
  let order=shuffle(st.players.map((_,i)=>i),rng);st.draftOrder=Array.from({length:4},(_,r)=>r%2?order.slice().reverse():order.slice()).flat();st.draftIndex=0;st.turn=st.draftOrder[0];refill(st);st.phase='draft';log(st,'Trieu quatre atletes amb poders diferents!');}
 function draft(st,seat,id){assert(st.phase==='draft'&&seat===st.turn,'No és el teu torn de fitxatge.');assert(st.market.includes(id),'Aquest atleta ja no és disponible.');st.market.splice(st.market.indexOf(id),1);st.players[seat].team.push(id);log(st,st.players[seat].name+' ha fitxat '+BY[id].name+'!');refill(st);st.draftIndex++;if(st.draftIndex===st.draftOrder.length){st.phase='choose';st.turn=-1;log(st,'Equips llestos! Trieu el corredor de la primera cursa.')}else st.turn=st.draftOrder[st.draftIndex]}
-function choose(st,seat,id,rng){assert(st.phase==='choose','Ara no es tria atleta.');const p=st.players[seat];assert(p.team.includes(id)&&!p.used.includes(id),'Aquest atleta no està disponible.');p.choice=id;if(st.players.every(q=>q.choice)){st.players.forEach(q=>{q.racer=q.choice;q.used.push(q.choice);q.choice=null;q.pos=0;q.turns=0;q.powerUsed=false;q.trickUsed=false});st.finish=[];st.last=null;st.pending=null;st.armed=false;st.phase='race';st.turn=rand(rng,st.players.length);log(st,TRACKS[st.track].name+'! Comença '+st.players[st.turn].name+'.')}}
+function choose(st,seat,id,rng){assert(st.phase==='choose','Ara no es tria atleta.');const p=st.players[seat];assert(p.team.includes(id)&&!p.used.includes(id),'Aquest atleta no està disponible.');p.choice=id;if(st.players.every(q=>q.choice)){st.players.forEach(q=>{q.racer=q.choice;q.used.push(q.choice);q.choice=null;q.pos=0;q.turns=0;q.powerUsed=false;q.meteorShield=false;q.trickUsed=false;q.routeSpent=[]});st.finish=[];st.last=null;st.pending=null;st.armed=false;st.phase='race';st.turn=rand(rng,st.players.length);log(st,TRACKS[st.track].name+'! Comença '+st.players[st.turn].name+'.')}}
 function isFinished(st,seat){return st.finish.includes(seat)}
 function nearest(st,seat,dir){let p=st.players[seat],best=-1,bestDist=Infinity;st.players.forEach((q,i)=>{if(i===seat||isFinished(st,i))return;let dist=(q.pos-p.pos)*dir;if(dist>0&&dist<bestDist){best=i;bestDist=dist}});return best}
 function podiumNeeded(st){return Math.min(3,st.players.length)}
-function roll(st,seat,usePower,rng){
+function roll(st,seat,usePower,rng,route=null){
  assert(st.phase==='race'&&st.turn===seat&&!isFinished(st,seat),'No és el teu torn de cursa.');
  const p=st.players[seat],r=BY[p.racer],track=TRACKS[st.track];assert(r,'Atleta no vàlid.');
  if(usePower)assert(r.active&&!p.powerUsed,'Aquest poder ja no està disponible.');
- let first=die(rng),d=first,move=d,notes=[],before=p.pos,prev=st.last?.die||0,others=st.players.map((q,i)=>({i,pos:q.pos})).filter(q=>q.i!==seat&&!isFinished(st,q.i));
+ let first=usePower&&r.id==='chameleon'?6:die(rng),d=first,move=d,notes=[],before=p.pos,prev=st.last?.die||0,others=st.players.map((q,i)=>({i,pos:q.pos})).filter(q=>q.i!==seat&&!isFinished(st,q.i));
  const bonus=(n,why)=>{move+=n;notes.push(why+' +'+n)};
- if(usePower){p.powerUsed=true;if(r.id==='chameleon'){d=6;move=6;notes.push('Canvi de color: 6!')}else if(r.id==='meteor')bonus(5,'Impacte còsmic');else if(r.id==='jelly'){bonus(3,'Festa disco');const i=nearest(st,seat,-1);if(i>=0){st.players[i].pos=Math.min(track.length-1,st.players[i].pos+1);notes.push(st.players[i].name+' també balla +1')}}else bonus(4,r.power)}
+ let foxUsed=false;
+ if(usePower){p.powerUsed=true;if(r.id==='chameleon'){d=6;move=6;notes.push('Canvi de color: 6!')}else if(r.id==='meteor'){bonus(5,'Impacte còsmic');p.meteorShield=true;notes.push('Escut còsmic preparat')}else if(r.id==='jelly'){bonus(3,'Festa disco');const i=nearest(st,seat,-1);if(i>=0){st.players[i].pos=Math.min(track.length-1,st.players[i].pos+1);notes.push(st.players[i].name+' també balla +1')}}else bonus(4,r.power)}
  p.turns++;
  switch(r.id){
   case 'rocket':if(d>=5)bonus(2,r.power);break;
@@ -91,7 +92,7 @@ function roll(st,seat,usePower,rng){
   case 'frog':if(d===1){move=5;notes.push('Salt! 5 caselles')}break;
   case 'octopus':if(others.filter(q=>Math.abs(q.pos-before)<=2).length>=2)bonus(2,r.power);break;
   case 'robot':if(d===3||d===4)bonus(2,r.power);break;
-  case 'fox':if(before>0&&others.some(q=>q.pos===before))bonus(2,r.power);break;
+  case 'fox':if(before>0&&others.some(q=>q.pos===before)){bonus(2,r.power);foxUsed=true}break;
   case 'snail':if(d<=2){move=4;notes.push('Cargol turbo: 4')}break;
   case 'parrot':if(d===1&&prev>d){move=prev;notes.push('Eco: '+prev)}break;
   case 'chef':if(d===2)bonus(4,r.power);break;
@@ -102,20 +103,46 @@ function roll(st,seat,usePower,rng){
   case 'skate':if(others.some(q=>q.pos>before&&q.pos<before+move))bonus(2,r.power);break;
   case 'oracle':if(others.some(q=>q.pos>=before+6))bonus(3,r.power);break;
  }
+ if(route){p.routeSpent=[...new Set([...(p.routeSpent||[]),route.pos])];move=Math.max(0,move+route.effect);notes.push(route.name+': '+(route.effect>=0?'+':'')+route.effect)}
  let at=Math.min(track.length,before+move);const landing=at,preNotes=notes.slice(),prePositions=st.players.map(q=>q.pos);
  if(r.id==='kangaroo'&&at<track.length&&others.some(q=>q.pos===at)){at=Math.min(track.length,at+2);notes.push('Saltar obstacles +2')}
  if(r.id==='slime'&&at<track.length){let other=others.find(q=>q.pos===at);if(other){st.players[other.i].pos=Math.max(0,st.players[other.i].pos-1);notes.push(st.players[other.i].name+' rellisca −1')}}
+ const foxReacted=new Set(foxUsed?[seat]:[]);
+ const sharingFoxes=()=>{
+  if(at<=0||at>=track.length)return;
+  // Check contact with actual landing, never the common starting box; do not chain.
+  if(r.id==='fox'&&!foxReacted.has(seat)&&others.some(q=>st.players[q.i].pos===at)){
+   foxReacted.add(seat);at=Math.min(track.length,at+2);notes.push(r.power+' +2');return
+  }
+  for(const other of others){const q=st.players[other.i];if(q.racer==='fox'&&q.pos===at&&!foxReacted.has(other.i)){
+   foxReacted.add(other.i);q.pos=Math.min(track.length,q.pos+2);notes.push(q.name+' · '+BY.fox.power+' +2')
+  }}
+ };
+ sharingFoxes();
  const collisionAt=at,collisionNotes=notes.slice(preNotes.length),collisionPositions=st.players.map(q=>q.pos);let tile=track.events[at],effect=0;
- if(tile==='boost')effect=r.id==='witch'?4:2;
- if(tile==='mud')effect=r.id==='ghost'||(r.id==='meteor'&&usePower)?0:r.id==='dancer'?1:-2;
- if(tile==='ice')effect=r.id==='penguin'?3:1;
- if(tile==='portal')effect=r.id==='astro'?5:3;
- if(tile==='surprise'){effect=[-1,1,2,3][rand(rng,4)];if(effect<0&&(r.id==='ghost'||(r.id==='meteor'&&usePower)))effect=0;if(r.id==='detective')effect+=2}
- if(tile){notes.push(eventInfo[tile].name+': '+(effect>0?'+':'')+effect);at=Math.max(0,Math.min(track.length,at+effect))}
+ const preTileShield=!!p.meteorShield;
+ if(tile==='boost'){effect=r.id==='witch'?4:2;if(r.id==='witch')notes.push(r.power+': +4 en total')}
+ if(tile==='mud'){
+  effect=r.id==='ghost'?0:r.id==='dancer'?1:-2;
+  if(r.id==='ghost')notes.push(r.power+': parany ignorat');
+  if(r.id==='dancer')notes.push(r.power+': parany esquivat, +1');
+  if(r.id==='meteor'&&p.meteorShield){effect=0;p.meteorShield=false;notes.push('Escut còsmic: parany esquivat')}
+ }
+ if(tile==='ice'){effect=r.id==='penguin'?3:1;if(r.id==='penguin')notes.push(r.power+': +3 en total')}
+ if(tile==='portal'){effect=r.id==='astro'?5:3;if(r.id==='astro')notes.push(r.power+': +5 en total')}
+ if(tile==='surprise'){
+  effect=[-1,1,2,3][rand(rng,4)];
+  if(effect<0&&r.id==='ghost'){effect=0;notes.push(r.power+': sorpresa negativa ignorada')}
+  if(effect<0&&r.id==='meteor'&&p.meteorShield){effect=0;p.meteorShield=false;notes.push('Escut còsmic: sorpresa negativa esquivada')}
+  if(r.id==='detective'){effect+=2;notes.push(r.power+' +2')}
+ }
+ if(tile){notes.push(eventInfo[tile].name+': '+(effect>0?'+':'')+effect);at=Math.max(0,Math.min(track.length,at+effect));sharingFoxes()}
  p.pos=at;
- st.last={seat,first,die:d,before,after:at,notes,landing,preNotes,prePositions,collisionAt,collisionNotes,collisionPositions,tile:tile||null,effect,at:Date.now()};
+ st.last={seat,first,die:d,before,after:at,notes,landing,preNotes,prePositions,collisionAt,collisionNotes,collisionPositions,tile:tile||null,effect,preTileShield,at:Date.now()};
  log(st,p.name+' · '+r.name+' · 🎲 '+d+' · '+(at-before>=0?'+':'')+(at-before)+' caselles'+(notes.length?' · '+notes.join(' · '):''));
- if(at>=track.length){st.finish.push(seat);const rank=st.finish.length,pts=[6,4,2][rank-1]||0;p.score+=pts;log(st,'🏁 '+p.name+' arriba en '+rank+'.a posició! +'+pts+' punts.');if(st.finish.length>=podiumNeeded(st)){st.history.push({track:st.track,finish:st.finish.slice(),scores:st.players.map(q=>q.score),race:st.race});st.phase='raceEnd';st.turn=-1;return}}
+ const finishers=[seat,...others.map(q=>q.i)].filter(i=>!isFinished(st,i)&&st.players[i].pos>=track.length);
+ for(const i of finishers){if(st.finish.length>=podiumNeeded(st))break;const q=st.players[i];st.finish.push(i);const rank=st.finish.length,pts=[6,4,2][rank-1]||0;q.score+=pts;log(st,'🏁 '+q.name+' arriba en '+rank+'.a posició! +'+pts+' punts.')}
+ if(st.finish.length>=podiumNeeded(st)){st.history.push({track:st.track,finish:st.finish.slice(),scores:st.players.map(q=>q.score),race:st.race});st.phase='raceEnd';st.turn=-1;return}
  let nxt=seat;do{nxt=(nxt+1)%st.players.length}while(isFinished(st,nxt));st.turn=nxt
 }
 
@@ -123,38 +150,56 @@ function roll(st,seat,usePower,rng){
 // next step on the active player's command. The private plan never leaves the server.
 function assertTurn(st,seat){assert(st.phase==='race'&&st.turn===seat&&!isFinished(st,seat),'No és el teu torn de cursa.')}
 function arm(st,seat,on){assertTurn(st,seat);assert(!st.pending,'El dau ja està tirat.');const p=st.players[seat];assert(BY[p.racer].active&&!p.powerUsed,'Aquest poder ja no està disponible.');st.armed=on}
+function findFork(st,seat,t){
+ if(st.forksEnabled===false)return null; // isolated classic-mode power fixtures, optional older save
+ const p=st.players[seat];const used=p.routeSpent||[];
+ return (TRACKS[st.track].forks||[]).find(f=>!used.includes(f.pos)&&t.before<=f.pos&&t.landing>=f.pos&&t.landing>t.before)||null;
+}
 function begin(st,seat,usePower,rng){
  assertTurn(st,seat);assert(!st.pending,'Acaba aquesta tirada abans de tornar a tirar.');
  const p=st.players[seat],active=!!(st.armed||usePower);if(active)assert(BY[p.racer].active&&!p.powerUsed,'Aquest poder ja no està disponible.');
- const outcome=JSON.parse(JSON.stringify(st));outcome.pending=null;outcome.armed=false;roll(outcome,seat,active,rng);
- const t=outcome.last,reroll=p.racer==='bounce'&&t.first<=2,view={stage:reroll?'die':'move',seat,die:reroll?t.first:t.die,reroll,active,rolling:true,at:Date.now()};
- if(!reroll){view.distance=t.landing-t.before;view.notes=t.preNotes.slice()}
+ const outcome=JSON.parse(JSON.stringify(st));outcome.pending=null;outcome.armed=false;const draws=[];roll(outcome,seat,active,()=>{const x=rng();draws.push(x);return x});
+ const t=outcome.last,reroll=p.racer==='bounce'&&t.first<=2,fork=findFork(st,seat,t),view={stage:reroll?'die':fork?'route':'move',seat,die:reroll?t.first:t.die,reroll,active,rolling:true,at:Date.now()};
+ if(!reroll&&fork)view.route=fork;
+ if(!reroll&&!fork){view.distance=t.landing-t.before;view.notes=t.preNotes.slice()}
  if(active&&p.racer==='chameleon'){view.die=6;view.fixed=true}
  // Reveal only the first roll, and no movement, before a human advances.
- st.pending={view,outcome};
+ st.pending={view,outcome,draws,fork};
 }
+
+function chooseRoute(st,seat,path,rng){
+ assertTurn(st,seat);const pending=st.pending,v=pending?.view,f=pending?.fork;assert(v?.stage==='route'&&f,'Ara no hi ha cap bifurcació.');
+ assert(path==='safe'||path==='risk','Tria un dels dos camins.');
+ // The first die (and Boti's second die) is replayed, never changed by the
+ // path decision. The independent risk die is only drawn on choosing risk.
+ const riskDie=path==='risk'?die(rng):null,delta=path==='risk'?(riskDie>=4?f.good:-f.bad):0,name=path==='risk'?f.risky:f.safe;
+ const route={pos:f.pos,effect:delta,name};const outcome=JSON.parse(JSON.stringify(st));outcome.pending=null;outcome.armed=false;
+ let i=0;roll(outcome,seat,v.active,()=>i<pending.draws.length?pending.draws[i++]:rng(),route);
+ const t=outcome.last;pending.outcome=outcome;pending.fork=null;v.stage='move';v.route=null;v.rolling=false;v.die=t.die;v.distance=t.landing-t.before;v.notes=t.preNotes.slice();v.routeResult={path,name,die:riskDie,effect:delta};v.at=Date.now();
+}
+
 function stage(st,seat){
  assertTurn(st,seat);const pending=st.pending;assert(pending&&pending.view.seat===seat,'Tira primer el dau.');
  const v=pending.view,o=pending.outcome,t=o.last,p=st.players[seat],r=BY[p.racer],bump=()=>{v.at=Date.now()};
- const showMove=()=>{v.stage='move';v.die=t.die;v.distance=t.landing-t.before;v.notes=t.preNotes.slice();bump()};
+ const showMove=()=>{v.stage=pending.fork?'route':'move';v.die=t.die;if(pending.fork){v.route=pending.fork;v.distance=null;v.notes=[]}else{v.distance=t.landing-t.before;v.notes=t.preNotes.slice()}bump()};
  const moveTo=(pos,positions,notes)=>{
-   const before=p.pos;
+   const before=p.pos,oldPositions=st.players.map(q=>q.pos);
    st.players.forEach((q,i)=>{if(i!==seat)q.pos=positions[i]});p.pos=pos;
    st.last={seat,first:t.first,die:t.die,before,after:pos,notes,at:Date.now()};
-   v.travel=Math.abs(pos-before);
+   v.travel=Math.max(...st.players.map((q,i)=>Math.abs(q.pos-oldPositions[i])));
  };
  if(v.stage==='die'){showMove();v.rolling=true;return}
  if(v.stage==='reroll'){showMove();return}
  if(v.stage==='move'){
-   v.rolling=false;p.powerUsed=o.players[seat].powerUsed;p.turns=o.players[seat].turns;
+   v.rolling=false;p.routeSpent=(o.players[seat].routeSpent||[]).slice();p.powerUsed=o.players[seat].powerUsed;p.meteorShield=t.preTileShield??!!p.meteorShield;p.turns=o.players[seat].turns;
    moveTo(t.landing,t.prePositions,t.preNotes);v.stage=t.collisionNotes.length?'collision':t.tile?'tile':'pass';
-   v.tile=v.stage==='tile'?t.tile:null;v.collision=v.stage==='collision'?r.power:null;v.notes=t.preNotes.slice();v.distance=null;bump();return
+   v.tile=v.stage==='tile'?t.tile:null;v.collision=v.stage==='collision'?t.collisionNotes.join(' · '):null;v.notes=t.preNotes.slice();v.distance=null;v.podiumComplete=v.stage==='pass'&&o.phase==='raceEnd';bump();return
  }
  if(v.stage==='collision'){
-   moveTo(t.collisionAt,t.collisionPositions,t.collisionNotes);v.stage=t.tile?'tile':'pass';v.tile=t.tile||null;v.notes=t.collisionNotes.slice();bump();return
+   moveTo(t.collisionAt,t.collisionPositions,t.collisionNotes);v.stage=t.tile?'tile':'pass';v.tile=t.tile||null;v.notes=t.collisionNotes.slice();v.podiumComplete=v.stage==='pass'&&o.phase==='raceEnd';bump();return
  }
  if(v.stage==='tile'){
-   moveTo(t.after,o.players.map(q=>q.pos),t.notes.slice(t.preNotes.length+t.collisionNotes.length));v.stage='pass';v.notes=st.last.notes.slice();v.tile=null;bump();return
+   const giftBefore=p.pos;p.meteorShield=!!o.players[seat].meteorShield;moveTo(t.after,o.players.map(q=>q.pos),t.notes.slice(t.preNotes.length+t.collisionNotes.length));if(t.tile==='surprise')v.giftResult={delta:t.after-giftBefore,effect:t.effect,at:Date.now()};v.stage='pass';v.notes=st.last.notes.slice();v.tile=null;v.podiumComplete=o.phase==='raceEnd';bump();return
  }
  if(v.stage==='pass'){
    // Scores, podium and next turn are awarded only after the player finishes.
@@ -170,7 +215,7 @@ function stage(st,seat){
 const rivalLabels={push:'Empenta trapella',swap:'Canvi de lloc'};
 function rivalOptions(st,seat){
  const v=st.pending?.view||st.pending,p=st.players[seat],len=TRACKS[st.track].length;
- if(st.phase!=='race'||st.turn!==seat||v?.stage!=='pass'||!p||p.trickUsed||p.pos>=len)return [];
+ if(st.phase!=='race'||st.turn!==seat||v?.stage!=='pass'||v.podiumComplete||!p||p.trickUsed||p.pos>=len)return [];
  return st.players.flatMap((q,i)=>{
   if(i===seat||isFinished(st,i)||q.pos>=len)return [];
   const d=q.pos-p.pos,list=[];
@@ -203,7 +248,7 @@ function react(st,seat,decision){
  log(st,'⚔️ '+note);
  v.stage='pass';v.notes=[note];v.duelResult={...d,decision,note};v.duel=null;v.travel=Math.max(Math.abs(a.pos-beforeA),Math.abs(q.pos-beforeQ));v.at=Date.now();
 }
-function next(st){assert(st.phase==='raceEnd','La cursa encara no ha acabat.');if(st.race+1>=st.rounds){st.phase='gameOver';st.turn=-1;log(st,'Les quatre curses s’han acabat!');return}st.race++;st.track=st.race%TRACKS.length;st.phase='choose';st.last=null;st.pending=null;st.armed=false;st.players.forEach(p=>{p.choice=null;p.pos=0;p.racer=null;p.powerUsed=false;p.trickUsed=false;p.turns=0});st.finish=[];log(st,'Nova pista! Trieu un atleta que encara no hagi corregut.')}
+function next(st){assert(st.phase==='raceEnd','La cursa encara no ha acabat.');if(st.race+1>=st.rounds){st.phase='gameOver';st.turn=-1;log(st,'Les quatre curses s’han acabat!');return}st.race++;st.track=st.race%TRACKS.length;st.phase='choose';st.last=null;st.pending=null;st.armed=false;st.players.forEach(p=>{p.choice=null;p.pos=0;p.racer=null;p.powerUsed=false;p.meteorShield=false;p.trickUsed=false;p.routeSpent=[];p.turns=0});st.finish=[];log(st,'Nova pista! Trieu un atleta que encara no hagi corregut.')}
 function act(st,actor,action,data={},rng=Math.random){const host=actor===-1;let seat=host?Number(data.seat):actor;
  const checkSeat=()=>assert(Number.isInteger(seat)&&seat>=0&&seat<st.players.length,'Jugador no vàlid.');
  if(action==='add'){assert(host,'Només la tele pot afegir jugadors locals.');addPlayer(st,data.name,false)}
@@ -215,6 +260,7 @@ function act(st,actor,action,data={},rng=Math.random){const host=actor===-1;let 
  else if(action==='disarm'){checkSeat();arm(st,seat,false)}
  else if(action==='roll'){checkSeat();begin(st,seat,!!data.power,rng)}
  else if(action==='step'){checkSeat();stage(st,seat)}
+ else if(action==='route'){checkSeat();chooseRoute(st,seat,String(data.path||''),rng)}
  else if(action==='challenge'){checkSeat();challenge(st,seat,String(data.kind||''),Number(data.target))}
  else if(action==='react'){checkSeat();react(st,seat,String(data.decision||''))}
  else if(action==='next'){assert(host,'La tele continua el concurs.');next(st)}

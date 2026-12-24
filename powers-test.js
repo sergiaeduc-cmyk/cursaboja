@@ -1,0 +1,99 @@
+'use strict';
+const test=require('node:test'),assert=require('node:assert/strict');
+const E=require('./game.js');
+function fixture(id,{pos=6,track=0,others=[{pos:22,racer:'ghost'}],turns=0,prev=0,finished=[]}={}){
+ const g=E.newGame();g.forksEnabled=false;E.addPlayer(g,'A');
+ for(let i=0;i<others.length;i++)E.addPlayer(g,'R'+(i+1));
+ g.phase='race';g.turn=0;g.track=track;g.finish=finished.slice();
+ Object.assign(g.players[0],{racer:id,pos,turns});
+ others.forEach((v,i)=>Object.assign(g.players[i+1],{racer:'ghost',...v}));
+ if(prev)g.last={seat:g.players.length-1,die:prev};
+ return g;
+}
+function sequence(...dice){let i=0;return()=>{assert(i<dice.length,'Unexpected random draw');return dice[i++]}}
+const D=n=>(n-.5)/6, SUR=n=>[(.5/4),(1.5/4),(2.5/4),(3.5/4)][n];
+function play(g,d,{active=false,extra=[]}={}){
+ const old=g.players.map(p=>p.pos),seat=g.turn;
+ E.act(g,seat,'roll',{power:active},sequence(D(d),...extra));
+ assert.deepEqual(g.players.map(p=>p.pos),old,'Positions remain unchanged until staged actions');
+ assert(!E.publicView(g,seat).pending.outcome,'Private result remains hidden');
+ let loops=0;const stages=[];
+ while(g.pending){stages.push(g.pending.view.stage);E.act(g,seat,'step');assert(++loops<10)}
+ return {g,stages,pos:g.players[seat].pos,notes:g.last.notes.join(' · ')};
+}
+function posCase(id,pos,d,expected,opts={},playOpts={},note){
+ const g=fixture(id,{pos,...opts});const result=play(g,d,playOpts);
+ assert.equal(result.pos,expected,id+' '+result.notes);
+ if(note)assert.match(result.notes,note);
+ return result;
+}
+const checks=[
+ ['rocket',()=>{posCase('rocket',6,5,13,{}, {}, /Turbo de llançament/);posCase('rocket',6,2,8)}],
+ ['bounce',()=>{let x=posCase('bounce',6,1,9,{}, {extra:[D(3)]},/Rebot/);assert.equal(x.stages[0],'die');posCase('bounce',6,3,9)}],
+ ['turtle',()=>{posCase('turtle',6,1,9,{}, {},/Sense presses/);posCase('turtle',6,5,11)}],
+ ['storm',()=>{posCase('storm',6,6,17,{}, {},/Descàrrega/);posCase('storm',6,5,11)}], // 6+9=15, turbo +2
+ ['ghost',()=>{posCase('ghost',7,3,10,{}, {},/Intangible/);posCase('ghost',17,3,20,{}, {extra:[SUR(0)]},/Intangible/);posCase('ghost',17,3,23,{}, {extra:[SUR(3)]})}],
+ ['kangaroo',()=>{let x=posCase('kangaroo',6,2,8,{others:[{pos:8}]},{},/Saltar obstacles/);assert(x.stages.includes('collision'));posCase('kangaroo',6,2,8,{others:[{pos:9}]})}], // lands 8, jumps to mud 10, falls to 8, corrected below
+ ['magnet',()=>{posCase('magnet',6,1,9,{others:[{pos:8}]},{},/Atracció/);posCase('magnet',6,1,7,{others:[{pos:10}]})}],
+ ['slime',()=>{const x=posCase('slime',6,2,8,{others:[{pos:8}]},{},/rellisca/);assert.equal(x.g.players[1].pos,7);assert(x.stages.includes('collision'));const y=posCase('slime',6,2,8,{others:[{pos:9}]});assert.equal(y.g.players[1].pos,9)}],
+ ['penguin',()=>{posCase('penguin',0,3,6,{track:2},{},/Mestre del gel/);posCase('penguin',3,2,5,{track:2})}],
+ ['cheetah',()=>{posCase('cheetah',6,1,8,{}, {},/Ritme imparell/);posCase('cheetah',6,2,8)}],
+ ['clock',()=>{posCase('clock',6,1,9,{turns:1},{},/Metronòmic/);posCase('clock',6,1,7,{turns:0})}],
+ ['yeti',()=>{posCase('yeti',6,1,9,{others:[{pos:6}]},{},/Despertar/);posCase('yeti',6,1,7,{others:[{pos:5}]});posCase('yeti',0,1,1,{others:[{pos:0}]})}],
+ ['pirate',()=>{const x=posCase('pirate',6,6,12,{others:[{pos:9},{pos:11}]},{},/Confeti/);assert.equal(x.g.players[1].pos,7);assert.equal(x.g.players[2].pos,11);const y=posCase('pirate',6,5,11,{others:[{pos:9}]});assert.equal(y.g.players[1].pos,9)}],
+ ['astro',()=>{posCase('astro',15,3,23,{track:3},{},/Gravetat zero/);posCase('astro',15,2,17,{track:3})}],
+ ['cat',()=>{posCase('cat',6,3,12,{}, {},/Tercera vida/);posCase('cat',6,2,8)}],
+ ['ninja',()=>{posCase('ninja',6,3,11,{others:[{pos:7},{pos:8},{pos:9}]},{},/Pas silenciós \+2/);posCase('ninja',6,1,7,{others:[{pos:7}]})}],
+ ['unicorn',()=>{posCase('unicorn',6,1,8,{}, {},/Purpurina/);posCase('unicorn',16,1,17)}],
+ ['dragon',()=>{let x=posCase('dragon',6,1,11,{}, {active:true},/Foc turbo/);assert(x.g.players[0].powerUsed);posCase('dragon',6,1,7)}],
+ ['frog',()=>{posCase('frog',6,1,11,{}, {},/Salt!/);posCase('frog',6,2,8)}],
+ ['octopus',()=>{posCase('octopus',6,1,9,{others:[{pos:4},{pos:8}]},{},/Abraçada múltiple/);posCase('octopus',6,1,7,{others:[{pos:4},{pos:9}]})}],
+ ['wizard',()=>{posCase('wizard',6,1,11,{}, {active:true},/Teletransport/);posCase('wizard',6,1,7)}],
+ ['robot',()=>{posCase('robot',6,3,11,{}, {},/Codi 3-4/);posCase('robot',6,1,7)}],
+ ['fox',()=>{
+  let x=posCase('fox',6,1,9,{others:[{pos:6}]},{},/Sortida en grup/);
+  let y=posCase('fox',6,2,8,{others:[{pos:8}]},{},/Sortida en grup/); // 8+2=10, mud -2
+  assert(y.stages.includes('collision'));posCase('fox',6,1,7,{others:[{pos:9}]});posCase('fox',0,1,1,{others:[{pos:0}]});
+  const g=fixture('ghost',{pos:6,others:[{pos:8,racer:'fox'}]});let z=play(g,2);assert.equal(g.players[1].pos,10);assert.match(z.notes,/R1.*Sortida en grup/);
+  const event=fixture('ghost',{pos:3,others:[{pos:7,racer:'fox'}]});play(event,2);assert.equal(event.players[1].pos,9);
+ }],
+ ['snail',()=>{posCase('snail',7,2,11,{}, {},/Cargol turbo/);posCase('snail',6,3,9)}],
+ ['parrot',()=>{posCase('parrot',6,1,11,{prev:5},{},/Eco/);posCase('parrot',6,1,7,{prev:1})}],
+ ['meteor',()=>{
+  let x=posCase('meteor',0,1,6,{}, {active:true},/Escut còsmic/);assert(x.g.players[0].meteorShield);
+  const g=x.g;g.turn=0;g.players[0].pos=7;E.act(g,0,'roll',{},sequence(D(3)));E.act(g,0,'step');assert.equal(g.pending.view.stage,'tile');assert(g.players[0].meteorShield);E.act(g,0,'step');assert.equal(g.players[0].pos,10);assert.equal(g.players[0].meteorShield,false);E.act(g,0,'step');assert.match(g.last.notes.join(' '),/parany esquivat/);
+  g.turn=0;g.players[0].pos=7;play(g,3);assert.equal(g.players[0].pos,8);
+  let y=fixture('meteor',{pos:17});y.players[0].meteorShield=true;play(y,3,{extra:[SUR(0)]});assert.equal(y.players[0].pos,20);assert(!y.players[0].meteorShield);
+  let z=fixture('meteor',{pos:17});z.players[0].meteorShield=true;play(z,3,{extra:[SUR(3)]});assert.equal(z.players[0].pos,23);assert(z.players[0].meteorShield);
+ }],
+ ['chef',()=>{posCase('chef',6,2,12,{}, {},/Doble ració/);posCase('chef',6,1,7)}],
+ ['donut',()=>{posCase('donut',6,2,9,{}, {},/Parell dolç/);posCase('donut',6,1,7)}],
+ ['dancer',()=>{posCase('dancer',7,3,11,{}, {},/Pirueta/);posCase('dancer',6,1,7)}],
+ ['drum',()=>{posCase('drum',6,1,9,{prev:6},{},/Ritme contagiós/);posCase('drum',6,1,7,{prev:5})}],
+ ['beaver',()=>{posCase('beaver',8,3,13,{}, {},/Ponteig/);posCase('beaver',8,2,8)}],
+ ['detective',()=>{posCase('detective',17,3,25,{}, {extra:[SUR(3)]},/Pista secreta/);posCase('detective',17,3,21,{}, {extra:[SUR(0)]},/Pista secreta/);posCase('detective',6,1,7)}],
+ ['mummy',()=>{const x=posCase('mummy',6,1,9,{others:[{pos:8},{pos:9}]},{},/Embenat elàstic/);assert.deepEqual(x.g.players.slice(1).map(p=>p.pos),[7,9]);posCase('mummy',6,2,8)}],
+ ['chameleon',()=>{let g=fixture('chameleon',{pos:6});E.act(g,0,'roll',{power:true},()=>{throw Error('Fixed die must not consume RNG')});assert.equal(g.pending.view.die,6);assert(g.pending.view.fixed);while(g.pending)E.act(g,0,'step');assert.equal(g.players[0].pos,12);assert(g.players[0].powerUsed);posCase('chameleon',6,1,7)}],
+ ['witch',()=>{posCase('witch',3,2,9,{}, {},/Encant turbo/);posCase('witch',6,1,7)}],
+ ['skate',()=>{posCase('skate',6,3,11,{others:[{pos:8}]},{},/Esprint baixada/);posCase('skate',6,2,8,{others:[{pos:8}]})}],
+ ['oracle',()=>{posCase('oracle',6,2,11,{others:[{pos:12}]},{},/Profecia/);posCase('oracle',6,2,8,{others:[{pos:11}]})}],
+ ['jelly',()=>{let x=posCase('jelly',6,2,11,{others:[{pos:4},{pos:3}]},{active:true},/Festa disco/);assert.deepEqual(x.g.players.slice(1).map(p=>p.pos),[5,3]);posCase('jelly',6,1,7)}]
+];
+assert.equal(checks.length,38);
+assert.deepEqual(checks.map(([id])=>id).sort(),E.RACERS.map(r=>r.id).sort());
+for(const [id,check] of checks)test('Poder · '+E.BY[id].name,check);
+test('Casella Turbo +2, Parany −2, Gel +1, Portal +3, Sorpresa variants',()=>{
+ posCase('ghost',3,2,7);
+ posCase('rocket',7,3,8);
+ posCase('ghost',1,2,4,{track:2});
+ posCase('ghost',15,3,21,{track:3});
+ for(const [i,n] of [-1,1,2,3].entries())posCase('rocket',17,3,20+n,{}, {extra:[SUR(i)]});
+});
+test('Guineu finishes on rival turn and receives immediate podium placement',()=>{
+ const g=fixture('ghost',{pos:27,others:[{racer:'fox',pos:29}]});
+ const x=play(g,2);assert.equal(g.players[1].pos,31);assert.deepEqual(g.finish,[1]);assert.equal(g.players[1].score,6);assert(g.last.notes.some(n=>n.includes('Sortida en grup')));
+});
+test('Active power cannot be reused, and shield resets when next race begins',()=>{
+ for(const r of E.RACERS.filter(r=>r.active)){const g=fixture(r.id,{pos:6});play(g,2,{active:true});g.turn=0;assert.throws(()=>E.act(g,0,'roll',{power:true},()=>0));}
+ const g=fixture('meteor');g.players[0].meteorShield=true;g.phase='raceEnd';E.act(g,-1,'next');assert(!g.players[0].meteorShield);
+});
