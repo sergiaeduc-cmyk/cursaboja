@@ -1,4 +1,4 @@
-CURSA BOJA! · Versió 2.0 · Arcade visual
+CURSA BOJA! · Versió 2.1 · Ritme de taula
 Un joc familiar original de curses fantàstiques amb 38 atletes i quatre pistes.
 2–8 persones · quatre curses · una tele i telèfons mòbils, o una sola pantalla.
 
@@ -6,7 +6,7 @@ JUGAR EN UNA SOLA PANTALLA (sense connexió)
 Obre index.html en un navegador d'ordinador amb la resta de fitxers a la mateixa
 carpeta. Prem «Juga amb una sola pantalla». Afegeix 2–8 noms i tria com fer els
 equips: sorpresa o fitxatges. La competició local es conserva en el navegador.
-La versió Cursa-Boja.html és autònoma i no necessita cap altre fitxer.
+La versió Cursa-Boja-2.1.html és autònoma i no necessita cap altre fitxer.
 
 AMB MÒBILS A LA MATEIXA XARXA O PUBLICAT A INTERNET
 Per a una xarxa domèstica de confiança: instal·la Node.js 20 o posterior, extreu
@@ -25,9 +25,10 @@ plaça, sempre que la sala i el seu navegador conservin la sessió.
 REGLES
 1. Cada jugador rep o fitxa quatre corredors diferents.
 2. Tria un atleta per cursa; els atletes usats no es poden repetir durant el torneig.
-3. Per torns, tira el dau de sis cares. El teu atleta modifica el moviment amb
-   el seu poder únic. Alguns tenen un poder activable una vegada per cursa.
-4. Si aterres en una casella especial, aplica el seu efecte una sola vegada.
+3. Per torns, decideix si prepares un poder d'un sol ús, tira el dau, espera
+   que es mostri el resultat i confirma el moviment (amb el poder si correspon).
+4. Si coincideixes amb un rival que activa una habilitat o aterres en una casella
+   especial, confirma'n l'efecte. Quan tot estigui resolt, acaba el torn.
 5. Els tres primers obtenen 6, 4 i 2 punts (si només sou dos, 6 i 4); la cursa
    s'acaba quan el podi és complet. Després de quatre curses, guanya qui té més punts.
 6. Si hi ha empat en la classificació final es comparteix la copa.
@@ -42,3 +43,14 @@ PROVES: node --test test.js
 
 NOU A LA VERSIÓ 2.0
 Els 38 corredors tenen il·lustracions pròpies, els quatre circuits tenen paisatge, les fitxes es mouen seguint la ruta i els poders i esdeveniments es ressalten en pantalla. El dau és gràfic i els esdeveniments tenen icones. Les animacions respecten la preferència de moviment reduït. Les regles, els equips, els poders i les puntuacions són exactament els de la primera versió.
+
+NOU A LA VERSIÓ 2.1
+Ritme de taula: el dau gira durant 1,55 segons, el moviment es confirma amb una
+acció separada i la fitxa fa el recorregut casella a casella. Confirmeu els efectes
+amb els jugadors i passeu el torn quan estigueu a punt. Els poders d'un sol ús
+s'han de preparar conscientment abans de tirar i es poden desactivar abans
+de la tirada. Els poders condicionals mantenen les seves regles. El servidor
+valida cada fase, les sincronitza amb els mòbils i no mostra anticipadament
+els resultats dels esdeveniments. No s'han canviat les puntuacions ni els equips.
+El destí de la tirada també queda ressaltat: toca la casella a la tele o a la
+petita ruta del mòbil per avançar la fitxa.

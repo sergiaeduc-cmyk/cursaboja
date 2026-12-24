@@ -54,7 +54,7 @@ const colors=['#ff7063','#68d8f6','#ffce60','#b7a2ff','#66e4ad','#ff91d2','#fa9d
 const rand=(rng,n)=>Math.min(n-1,Math.floor(rng()*n));const die=rng=>1+rand(rng,6);
 function shuffle(a,rng){a=a.slice();for(let i=a.length-1;i>0;i--){const j=rand(rng,i+1);[a[i],a[j]]=[a[j],a[i]]}return a}
 function assert(x,msg){if(!x)throw Error(msg)}
-function newGame(){return {phase:'lobby',rev:0,rounds:4,players:[],race:0,turn:-1,track:0,market:[],deck:[],draftOrder:[],draftIndex:0,finish:[],last:null,log:[],history:[],created:Date.now()}}
+function newGame(){return {phase:'lobby',rev:0,rounds:4,players:[],race:0,turn:-1,track:0,market:[],deck:[],draftOrder:[],draftIndex:0,finish:[],last:null,log:[],history:[],pending:null,armed:false,created:Date.now()}}
 function validName(name){return String(name||'').trim().replace(/\s+/g,' ').slice(0,20)}
 function addPlayer(st,name,remote=false){assert(st.phase==='lobby','La partida ja ha començat.');assert(st.players.length<8,'La sala és plena.');name=validName(name);assert(name.length>0,'Escriu un nom.');assert(!st.players.some(p=>p.name.toLocaleLowerCase()===name.toLocaleLowerCase()),'Aquest nom ja està ocupat.');const p={name,remote,team:[],used:[],choice:null,score:0,pos:0,racer:null,turns:0,powerUsed:false,color:colors[st.players.length]};st.players.push(p);return st.players.length-1}
 function log(st,text){st.log=[text,...st.log].slice(0,8)}
@@ -63,7 +63,7 @@ function start(st,rng,mode){assert(st.phase==='lobby','Ja heu començat.');asser
  if(mode==='quick'){for(let i=0;i<4;i++)for(const p of st.players)p.team.push(st.deck.shift());st.phase='choose';st.turn=-1;log(st,'Els equips sorpresa ja estan repartits! Trieu corredor.');return}
  let order=shuffle(st.players.map((_,i)=>i),rng);st.draftOrder=Array.from({length:4},(_,r)=>r%2?order.slice().reverse():order.slice()).flat();st.draftIndex=0;st.turn=st.draftOrder[0];refill(st);st.phase='draft';log(st,'Trieu quatre atletes amb poders diferents!');}
 function draft(st,seat,id){assert(st.phase==='draft'&&seat===st.turn,'No és el teu torn de fitxatge.');assert(st.market.includes(id),'Aquest atleta ja no és disponible.');st.market.splice(st.market.indexOf(id),1);st.players[seat].team.push(id);log(st,st.players[seat].name+' ha fitxat '+BY[id].name+'!');refill(st);st.draftIndex++;if(st.draftIndex===st.draftOrder.length){st.phase='choose';st.turn=-1;log(st,'Equips llestos! Trieu el corredor de la primera cursa.')}else st.turn=st.draftOrder[st.draftIndex]}
-function choose(st,seat,id,rng){assert(st.phase==='choose','Ara no es tria atleta.');const p=st.players[seat];assert(p.team.includes(id)&&!p.used.includes(id),'Aquest atleta no està disponible.');p.choice=id;if(st.players.every(q=>q.choice)){st.players.forEach(q=>{q.racer=q.choice;q.used.push(q.choice);q.choice=null;q.pos=0;q.turns=0;q.powerUsed=false});st.finish=[];st.last=null;st.phase='race';st.turn=rand(rng,st.players.length);log(st,TRACKS[st.track].name+'! Comença '+st.players[st.turn].name+'.')}}
+function choose(st,seat,id,rng){assert(st.phase==='choose','Ara no es tria atleta.');const p=st.players[seat];assert(p.team.includes(id)&&!p.used.includes(id),'Aquest atleta no està disponible.');p.choice=id;if(st.players.every(q=>q.choice)){st.players.forEach(q=>{q.racer=q.choice;q.used.push(q.choice);q.choice=null;q.pos=0;q.turns=0;q.powerUsed=false});st.finish=[];st.last=null;st.pending=null;st.armed=false;st.phase='race';st.turn=rand(rng,st.players.length);log(st,TRACKS[st.track].name+'! Comença '+st.players[st.turn].name+'.')}}
 function isFinished(st,seat){return st.finish.includes(seat)}
 function nearest(st,seat,dir){let p=st.players[seat],best=-1,bestDist=Infinity;st.players.forEach((q,i)=>{if(i===seat||isFinished(st,i))return;let dist=(q.pos-p.pos)*dir;if(dist>0&&dist<bestDist){best=i;bestDist=dist}});return best}
 function podiumNeeded(st){return Math.min(3,st.players.length)}
@@ -102,10 +102,10 @@ function roll(st,seat,usePower,rng){
   case 'skate':if(others.some(q=>q.pos>before&&q.pos<before+move))bonus(2,r.power);break;
   case 'oracle':if(others.some(q=>q.pos>=before+6))bonus(3,r.power);break;
  }
- let at=Math.min(track.length,before+move);
+ let at=Math.min(track.length,before+move);const landing=at,preNotes=notes.slice(),prePositions=st.players.map(q=>q.pos);
  if(r.id==='kangaroo'&&at<track.length&&others.some(q=>q.pos===at)){at=Math.min(track.length,at+2);notes.push('Saltar obstacles +2')}
  if(r.id==='slime'&&at<track.length){let other=others.find(q=>q.pos===at);if(other){st.players[other.i].pos=Math.max(0,st.players[other.i].pos-1);notes.push(st.players[other.i].name+' rellisca −1')}}
- let tile=track.events[at],effect=0;
+ const collisionAt=at,collisionNotes=notes.slice(preNotes.length),collisionPositions=st.players.map(q=>q.pos);let tile=track.events[at],effect=0;
  if(tile==='boost')effect=r.id==='witch'?4:2;
  if(tile==='mud')effect=r.id==='ghost'||(r.id==='meteor'&&usePower)?0:r.id==='dancer'?1:-2;
  if(tile==='ice')effect=r.id==='penguin'?3:1;
@@ -113,12 +113,57 @@ function roll(st,seat,usePower,rng){
  if(tile==='surprise'){effect=[-1,1,2,3][rand(rng,4)];if(effect<0&&(r.id==='ghost'||(r.id==='meteor'&&usePower)))effect=0;if(r.id==='detective')effect+=2}
  if(tile){notes.push(eventInfo[tile].name+': '+(effect>0?'+':'')+effect);at=Math.max(0,Math.min(track.length,at+effect))}
  p.pos=at;
- st.last={seat,first,die:d,before,after:at,notes,at:Date.now()};
+ st.last={seat,first,die:d,before,after:at,notes,landing,preNotes,prePositions,collisionAt,collisionNotes,collisionPositions,tile:tile||null,effect,at:Date.now()};
  log(st,p.name+' · '+r.name+' · 🎲 '+d+' · '+(at-before>=0?'+':'')+(at-before)+' caselles'+(notes.length?' · '+notes.join(' · '):''));
  if(at>=track.length){st.finish.push(seat);const rank=st.finish.length,pts=[6,4,2][rank-1]||0;p.score+=pts;log(st,'🏁 '+p.name+' arriba en '+rank+'.a posició! +'+pts+' punts.');if(st.finish.length>=podiumNeeded(st)){st.history.push({track:st.track,finish:st.finish.slice(),scores:st.players.map(q=>q.score),race:st.race});st.phase='raceEnd';st.turn=-1;return}}
  let nxt=seat;do{nxt=(nxt+1)%st.players.length}while(isFinished(st,nxt));st.turn=nxt
 }
-function next(st){assert(st.phase==='raceEnd','La cursa encara no ha acabat.');if(st.race+1>=st.rounds){st.phase='gameOver';st.turn=-1;log(st,'Les quatre curses s’han acabat!');return}st.race++;st.track=st.race%TRACKS.length;st.phase='choose';st.last=null;st.players.forEach(p=>{p.choice=null;p.pos=0;p.racer=null;p.powerUsed=false;p.turns=0});st.finish=[];log(st,'Nova pista! Trieu un atleta que encara no hagi corregut.')}
+
+// A physical-board-style turn: resolve the same rules in stages and keep the
+// next step on the active player's command. The private plan never leaves the server.
+function assertTurn(st,seat){assert(st.phase==='race'&&st.turn===seat&&!isFinished(st,seat),'No és el teu torn de cursa.')}
+function arm(st,seat,on){assertTurn(st,seat);assert(!st.pending,'El dau ja està tirat.');const p=st.players[seat];assert(BY[p.racer].active&&!p.powerUsed,'Aquest poder ja no està disponible.');st.armed=on}
+function begin(st,seat,usePower,rng){
+ assertTurn(st,seat);assert(!st.pending,'Acaba aquesta tirada abans de tornar a tirar.');
+ const p=st.players[seat],active=!!(st.armed||usePower);if(active)assert(BY[p.racer].active&&!p.powerUsed,'Aquest poder ja no està disponible.');
+ const outcome=JSON.parse(JSON.stringify(st));outcome.pending=null;outcome.armed=false;roll(outcome,seat,active,rng);
+ const t=outcome.last,reroll=p.racer==='bounce'&&t.first<=2,view={stage:reroll?'die':'move',seat,die:reroll?t.first:t.die,reroll,active,rolling:true,at:Date.now()};
+ if(!reroll){view.distance=t.landing-t.before;view.notes=t.preNotes.slice()}
+ if(active&&p.racer==='chameleon'){view.die=6;view.fixed=true}
+ // Reveal only the first roll, and no movement, before a human advances.
+ st.pending={view,outcome};
+}
+function stage(st,seat){
+ assertTurn(st,seat);const pending=st.pending;assert(pending&&pending.view.seat===seat,'Tira primer el dau.');
+ const v=pending.view,o=pending.outcome,t=o.last,p=st.players[seat],r=BY[p.racer],bump=()=>{v.at=Date.now()};
+ const showMove=()=>{v.stage='move';v.die=t.die;v.distance=t.landing-t.before;v.notes=t.preNotes.slice();bump()};
+ const moveTo=(pos,positions,notes)=>{
+   const before=p.pos;
+   st.players.forEach((q,i)=>{if(i!==seat)q.pos=positions[i]});p.pos=pos;
+   st.last={seat,first:t.first,die:t.die,before,after:pos,notes,at:Date.now()};
+   v.travel=Math.abs(pos-before);
+ };
+ if(v.stage==='die'){showMove();v.rolling=true;return}
+ if(v.stage==='reroll'){showMove();return}
+ if(v.stage==='move'){
+   v.rolling=false;p.powerUsed=o.players[seat].powerUsed;p.turns=o.players[seat].turns;
+   moveTo(t.landing,t.prePositions,t.preNotes);v.stage=t.collisionNotes.length?'collision':t.tile?'tile':'pass';
+   v.tile=v.stage==='tile'?t.tile:null;v.collision=v.stage==='collision'?r.power:null;v.notes=t.preNotes.slice();v.distance=null;bump();return
+ }
+ if(v.stage==='collision'){
+   moveTo(t.collisionAt,t.collisionPositions,t.collisionNotes);v.stage=t.tile?'tile':'pass';v.tile=t.tile||null;v.notes=t.collisionNotes.slice();bump();return
+ }
+ if(v.stage==='tile'){
+   moveTo(t.after,o.players.map(q=>q.pos),t.notes.slice(t.preNotes.length+t.collisionNotes.length));v.stage='pass';v.notes=st.last.notes.slice();v.tile=null;bump();return
+ }
+ if(v.stage==='pass'){
+   // Scores, podium and next turn are awarded only after the player finishes.
+   const rev=st.rev;o.last.at=st.last?.at||o.last.at;Object.assign(st,o,{rev,pending:null,armed:false});return
+ }
+ throw Error('Pas de torn no vàlid.');
+}
+
+function next(st){assert(st.phase==='raceEnd','La cursa encara no ha acabat.');if(st.race+1>=st.rounds){st.phase='gameOver';st.turn=-1;log(st,'Les quatre curses s’han acabat!');return}st.race++;st.track=st.race%TRACKS.length;st.phase='choose';st.last=null;st.pending=null;st.armed=false;st.players.forEach(p=>{p.choice=null;p.pos=0;p.racer=null;p.powerUsed=false;p.turns=0});st.finish=[];log(st,'Nova pista! Trieu un atleta que encara no hagi corregut.')}
 function act(st,actor,action,data={},rng=Math.random){const host=actor===-1;let seat=host?Number(data.seat):actor;
  const checkSeat=()=>assert(Number.isInteger(seat)&&seat>=0&&seat<st.players.length,'Jugador no vàlid.');
  if(action==='add'){assert(host,'Només la tele pot afegir jugadors locals.');addPlayer(st,data.name,false)}
@@ -126,12 +171,15 @@ function act(st,actor,action,data={},rng=Math.random){const host=actor===-1;let 
  else if(action==='start'){assert(host,'Només la tele pot començar.');start(st,rng,data.mode==='draft'?'draft':'quick')}
  else if(action==='draft'){checkSeat();draft(st,seat,data.id)}
  else if(action==='choose'){checkSeat();choose(st,seat,data.id,rng)}
- else if(action==='roll'){checkSeat();roll(st,seat,!!data.power,rng)}
+ else if(action==='arm'){checkSeat();arm(st,seat,true)}
+ else if(action==='disarm'){checkSeat();arm(st,seat,false)}
+ else if(action==='roll'){checkSeat();begin(st,seat,!!data.power,rng)}
+ else if(action==='step'){checkSeat();stage(st,seat)}
  else if(action==='next'){assert(host,'La tele continua el concurs.');next(st)}
  else if(action==='restart'){assert(host&&st.phase==='gameOver','La partida encara no ha acabat.');const people=st.players.map(p=>({name:p.name,remote:p.remote}));Object.assign(st,newGame(),{rev:st.rev});people.forEach(p=>addPlayer(st,p.name,p.remote))}
  else throw Error('Acció no vàlida.');
  st.rev++;return st
 }
-function publicView(st,actor){const v=JSON.parse(JSON.stringify(st));delete v.deck;delete v.draftOrder;v.players=v.players.map((p,i)=>({...p,ready:!!p.choice,choice:actor===i?p.choice:null}));v.actor=actor;return v}
+function publicView(st,actor){const v=JSON.parse(JSON.stringify(st));delete v.deck;delete v.draftOrder;if(v.pending)v.pending=v.pending.view;v.players=v.players.map((p,i)=>({...p,ready:!!p.choice,choice:actor===i?p.choice:null}));v.actor=actor;return v}
 return{TRACKS,RACERS,BY,eventInfo,newGame,addPlayer,act,publicView,shuffle,die};
 });
