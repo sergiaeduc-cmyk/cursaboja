@@ -137,3 +137,34 @@ test('Weather landing on a Fox visibly triggers its power',()=>{
  E.act(g,0,'step');assert.equal(g.players[1].pos,11);assert.equal(g.pending.view.stage,'worldEventResult');
  E.act(g,0,'step');assert.equal(g.players[1].pos,11);assert(!g.pending);
 });
+
+test('Yeti: explicit confirmation exposes named power, then moves separately, without granting mutation or a second die',()=>{
+ const g=fixture('yeti',{pos:6,others:[{pos:10}]});E.act(g,0,'roll',{},sequence(D(2)));
+ const initial=E.publicView(g,0).pending;assert.equal(initial.stage,'power');assert.equal(initial.power.name,'Despertar');assert.equal(initial.power.baseDie,2);
+ assert.equal(initial.power.baseDistance,2);assert.equal(initial.power.distance,4);assert.equal(initial.power.bonus,2);assert.equal(g.players[0].pos,6);
+ assert.throws(()=>E.act(g,1,'step'));assert.throws(()=>E.act(g,0,'roll'));assert.throws(()=>E.act(g,0,'route',{path:'risk'}));
+ E.act(g,0,'step',{},sequence());assert.equal(g.pending.view.stage,'move');assert.equal(g.pending.view.distance,4);assert.equal(g.pending.view.powerResult.name,'Despertar');assert.equal(g.players[0].pos,6);
+ E.act(g,0,'step');assert.equal(g.players[0].pos,10);assert.equal(g.pending.view.stage,'tile');assert.equal(g.pending.view.powerResult.name,'Despertar');
+});
+test('Triggered power precedes fork; safe or risky choice cannot double the bonus',()=>{
+ for(const route of ['safe','risk']){
+  const g=fixture('rocket',{pos:1});g.forksEnabled=true;g.diceMode='physical';E.act(g,0,'roll',{value:5},sequence());
+  const v=g.pending.view;assert.equal(v.stage,'power');assert.equal(v.power.name,'Turbo de llançament');assert.equal(v.power.distance,7);
+  E.act(g,0,'step',{},sequence());assert.equal(v.stage,'route');assert.equal(g.players[0].pos,1);
+  E.act(g,0,'route',{path:route},sequence());if(route==='risk')E.act(g,0,'riskRoll',{value:1},sequence());
+  assert.equal(v.stage,'move');assert.equal(v.distance,route==='safe'?7:5);E.act(g,0,'step');assert.equal(g.players[0].pos,route==='safe'?8:6);
+ }
+});
+test('No bonus does not add a stage, and a non-movement power explicitly waits for confirmation',()=>{
+ const no=fixture('rocket');E.act(no,0,'roll',{},sequence(D(1)));assert.equal(no.pending.view.stage,'move');
+ const pirate=fixture('pirate',{pos:6,others:[{pos:9}]});E.act(pirate,0,'roll',{},sequence(D(6)));
+ assert.equal(pirate.pending.view.stage,'power');assert.equal(pirate.pending.view.power.bonus,0);assert.equal(pirate.players[1].pos,9);
+ E.act(pirate,0,'step',{},sequence());assert.equal(pirate.pending.view.stage,'move');assert.equal(pirate.players[1].pos,9);E.act(pirate,0,'step');assert.equal(pirate.players[1].pos,7);
+});
+test('Contact and tile stages advertise named powers and preserve hidden surprises',()=>{
+ const g=fixture('ghost',{pos:6,others:[{pos:7,racer:'fox'}]});E.act(g,0,'roll',{},sequence(D(1)));E.act(g,0,'step');
+ assert.equal(g.pending.view.stage,'collision');assert.equal(g.pending.view.effectPowers[0].name,'Sortida en grup');assert.equal(g.pending.view.effectPowers[0].seat,1);assert.equal(g.players[1].pos,7);
+ E.act(g,0,'step');assert.equal(g.players[1].pos,9);
+ const w=fixture('witch',{pos:4});E.act(w,0,'roll',{},sequence(D(1)));E.act(w,0,'step');assert.equal(w.pending.view.stage,'tile');assert.equal(w.pending.view.effectPowers[0].name,'Encant turbo');assert.equal(w.players[0].pos,5);
+ const hidden=fixture('ghost',{pos:17});E.act(hidden,0,'roll',{},sequence(D(3),SUR(0)));E.act(hidden,0,'step');assert.equal(hidden.pending.view.stage,'tile');assert.deepEqual(hidden.pending.view.effectPowers,[]);assert.equal(hidden.pending.view.giftResult,undefined);
+});

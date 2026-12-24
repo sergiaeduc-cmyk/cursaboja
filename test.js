@@ -257,3 +257,17 @@ test('Picardia is only offered to same or adjacent squares; no distant attacks',
  }
  g.players[1].pos=9;assert.throws(()=>E.act(g,0,'challenge',{kind:'push',target:1}));assert.throws(()=>E.act(g,0,'challenge',{kind:'swap',target:1}));
 });
+
+test('2.7 actual UI: explicit passive power button before movement, panoramic board and compact race data',async()=>{
+ const events={},storage=new Map(),app={innerHTML:'',className:'',querySelectorAll:()=>[],addEventListener:(k,fn)=>events[k]=fn};
+ const ctx=vm.createContext({document:{querySelector:s=>s==='#app'?app:null,title:''},location:{protocol:'file:',search:'',origin:'null'},URLSearchParams,localStorage:{getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)},console,setTimeout,clearTimeout,Math,Date});ctx.globalThis=ctx;ctx.window=ctx;ctx.matchMedia=()=>({matches:true});
+ for(const name of ['game.js','art.js','app.js'])vm.runInContext(fs.readFileSync(__dirname+'/'+name,'utf8'),ctx);
+ const g=E.newGame();E.addPlayer(g,'A');E.addPlayer(g,'B');g.phase='race';g.turn=0;g.diceMode='physical';Object.assign(g.players[0],{pos:11,racer:'yeti'});Object.assign(g.players[1],{pos:15,racer:'ghost'});
+ storage.set('cursa-boja-local-v1',JSON.stringify(g));const read=()=>JSON.parse(storage.get('cursa-boja-local-v1'));
+ async function click(action,data={}){await events.click({target:{closest:()=>({dataset:{action,...data},disabled:false})},preventDefault(){}})}
+ await click('resumeLocal');assert(app.className.includes('race-mode'));assert.equal((app.innerHTML.match(/data-pos=/g)||[]).length,32);assert(!app.innerHTML.includes('El comentarista'));assert(!app.innerHTML.includes('Podi provisional'));
+ await click('roll',{seat:0,value:1});assert(app.innerHTML.includes('Activa Despertar'));assert(app.innerHTML.includes('PODER DISPONIBLE'));assert(!app.innerHTML.includes('Mou 3 caselles'));assert.equal(read().players[0].pos,11);
+ await click('step',{seat:0});assert(app.innerHTML.includes('PODER ACTIVAT'));assert(app.innerHTML.includes('Mou 3 caselles'));assert.equal(read().players[0].pos,11);
+ await click('step',{seat:0});assert.equal(read().players[0].pos,14);
+ const css=fs.readFileSync(__dirname+'/style.css','utf8');for(const selector of ['.race-mode .visual2 .cell','.impact-ring','.impact-particle','.impact-block','.impact-swap','.power-ready .power-orb'])assert(css.includes(selector),selector);
+});

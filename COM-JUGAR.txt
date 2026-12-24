@@ -1,4 +1,4 @@
-CURSA BOJA! · Versió 2.6 · Caselles encadenades i comandaments nets
+CURSA BOJA! · Versió 2.7 · Tauler panoràmic i poders a escena
 Un joc familiar original de curses fantàstiques amb 38 atletes i quatre pistes.
 2–8 persones · quatre curses · una tele i telèfons mòbils, o una sola pantalla.
 
@@ -141,3 +141,14 @@ Cada corredor activa una mateixa casella especial només una vegada dins del
 torn en curs, encara que hi torni (així mai no hi ha bucles infinits).
 Els mòbils mostren només la pròpia fitxa de corredor i les decisions/controls
 del torn; el tauler i la classificació visual completa queden a la tele.
+
+NOU A LA VERSIÓ 2.7 · PODERS A ESCENA
+Quan el dau activa un poder passiu del corredor, primer apareix el botó
+amb el seu nom (p. ex. «Activa Despertar»). El jugador el confirma i només
+després mou la fitxa. El dau, el poder i el moviment són moments separats.
+Els poders actius, les trobades, la protecció i els modificadors de casella
+també s'anuncien pel seu nom quan són previsibles. Els regals es mantenen
+ocults fins a obrir-los. Una empenta, un intercanvi o un bloqueig tenen
+un esclat visual diferenciat al tauler. El mòbil conserva el comandament.
+A la televisió el tauler ocupa més espai, sense els panells de comentarista
+i podi provisional. El podi complet només apareix al final de la cursa.

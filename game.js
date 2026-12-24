@@ -196,7 +196,15 @@ function buildRoll(st,seat,active,rng,manual=[]){
 }
 function moveView(pending,seat,active,flags={}){
  const t=pending.outcome.last,fork=pending.fork;
- return {stage:fork?'route':'move',seat,die:t.die,active,rolling:false,at:Date.now(),...(fork?{route:fork}:{distance:t.landing-t.before,notes:t.preNotes.slice()}),...flags};
+ // Active powers are already expressly armed before rolling; Boti has an
+ // explicit second throw. Every other triggered die power is confirmed first.
+ const r=BY[pending.outcome.players[seat].racer],distance=t.landing-t.before;
+ const power=!r.active&&r.id!=='bounce'&&t.preNotes.length?{
+   name:r.power,description:r.desc,notes:t.preNotes.slice(),baseDie:t.die,
+   baseDistance:Math.min(t.die,TRACKS[pending.outcome.track].length-t.before),
+   distance,bonus:distance-Math.min(t.die,TRACKS[pending.outcome.track].length-t.before)
+ }:null;
+ return {stage:power?'power':fork?'route':'move',seat,die:t.die,active,rolling:false,at:Date.now(),...(power?{power,distance:null,notes:[]}:fork?{route:fork}:{distance,notes:t.preNotes.slice()}),...flags};
 }
 function begin(st,seat,usePower,rng,value){
  assertTurn(st,seat);assert(!st.pending,'Acaba aquesta tirada abans de tornar a tirar.');
@@ -351,7 +359,7 @@ function applyWorldEvent(st,pending){
 function stage(st,seat,rng=Math.random){
  assertTurn(st,seat);const pending=st.pending;assert(pending&&pending.view.seat===seat,'Tira primer el dau.');
  const v=pending.view;assert(!(v.stage==='die'&&physicalMode(st)),'Introdueix el segon resultat del dau físic.');const o=pending.outcome,t=o.last,p=st.players[seat],r=BY[p.racer],bump=()=>{v.at=Date.now()};
- const showMove=()=>{v.stage=pending.fork?'route':'move';v.die=t.die;if(pending.fork){v.route=pending.fork;v.distance=null;v.notes=[]}else{v.distance=t.landing-t.before;v.notes=t.preNotes.slice()}bump()};
+ const showMove=()=>{v.stage=pending.fork?'route':'move';v.die=t.die;v.power=null;if(pending.fork){v.route=pending.fork;v.distance=null;v.notes=[]}else{v.distance=t.landing-t.before;v.notes=t.preNotes.slice()}bump()};
  const moveTo=(pos,positions,notes)=>{
    const before=p.pos,oldPositions=st.players.map(q=>q.pos);
    st.players.forEach((q,i)=>{if(i!==seat)q.pos=positions[i]});p.pos=pos;
@@ -361,6 +369,7 @@ function stage(st,seat,rng=Math.random){
  };
  if(v.stage==='die'){showMove();v.rolling=true;return}
  if(v.stage==='reroll'){showMove();return}
+ if(v.stage==='power'){v.powerResult={...v.power,at:Date.now()};showMove();v.rolling=false;return}
  if(v.stage==='move'){
    v.rolling=false;p.routeSpent=(o.players[seat].routeSpent||[]).slice();p.powerUsed=o.players[seat].powerUsed;p.meteorShield=t.preTileShield??!!p.meteorShield;p.turns=o.players[seat].turns;
    moveTo(t.landing,t.prePositions,t.preNotes);v.stage=t.collisionNotes.length?'collision':t.tile?'tile':'pass';
@@ -434,6 +443,26 @@ function react(st,seat,decision){
  if(decision==='accept'){const landed=[...(a.pos!==beforeA?[d.attacker]:[]),...(q.pos!==beforeQ?[seat]:[])];rememberLandings(pending,landed);queueExtraContacts(st,pending,landed,'pass');if(v.stage==='pass')queueChainTile(st,pending,'pass')}
 }
 function next(st){assert(st.phase==='raceEnd','La cursa encara no ha acabat.');if(st.race+1>=st.rounds){st.phase='gameOver';st.turn=-1;log(st,'Les quatre curses s’han acabat!');return}st.race++;st.track=st.race%TRACKS.length;st.phase='choose';st.last=null;st.pending=null;st.armed=false;st.raceTurns=0;st.worldEvents=[];st.players.forEach(p=>{p.choice=null;p.pos=0;p.racer=null;p.powerUsed=false;p.meteorShield=false;p.trickUsed=false;p.routeSpent=[];p.turns=0});st.finish=[];log(st,'Nova pista! Trieu un atleta que encara no hagi corregut.')}
+// The contact and special-square stages already require their own explicit
+// action. Name the power involved without exposing a hidden gift outcome.
+function nameEffectPowers(st){
+ const v=st.pending?.view;if(!v)return;
+ v.effectPowers=[];
+ const add=(seat,notes=[])=>{const r=BY[st.players[seat].racer];v.effectPowers.push({seat,name:r.power,description:r.desc,notes})};
+ if(['collision','postCollision','extraCollision'].includes(v.stage)){
+  const notes=v.collision?.split(' · ')||[];
+  st.players.forEach((p,i)=>{
+   const r=BY[p.racer];if(!r||!['fox','kangaroo','slime'].includes(r.id))return;
+   if(v.collision?.includes(p.name+' · '+r.power)||r.id==='slime'&&notes.some((n,k)=>n===p.name&&notes[k+1]?.includes('rellisca')))add(i);
+  });
+ }
+ if(['tile','chainTile'].includes(v.stage)){
+  const seat=v.tileTarget??v.seat,p=st.players[seat],r=p?.racer,tile=v.tile;
+  if((tile==='boost'&&r==='witch')||(tile==='ice'&&r==='penguin')||(tile==='portal'&&r==='astro')||(tile==='mud'&&['ghost','dancer'].includes(r))||(tile==='surprise'&&r==='detective'))add(seat);
+  if(tile==='mud'&&r==='meteor'&&p.meteorShield)v.effectPowers.push({seat,name:'Escut còsmic',description:'Protecció contra aquest parany.',notes:[]});
+ }
+}
+
 function act(st,actor,action,data={},rng=Math.random){const host=actor===-1;let seat=host?Number(data.seat):actor;
  const checkSeat=()=>assert(Number.isInteger(seat)&&seat>=0&&seat<st.players.length,'Jugador no vàlid.');
  if(action==='add'){assert(host,'Només la tele pot afegir jugadors locals.');addPlayer(st,data.name,false)}
@@ -454,7 +483,7 @@ function act(st,actor,action,data={},rng=Math.random){const host=actor===-1;let 
  else if(action==='next'){assert(host,'La tele continua el concurs.');next(st)}
  else if(action==='restart'){assert(host&&st.phase==='gameOver','La partida encara no ha acabat.');const people=st.players.map(p=>({name:p.name,remote:p.remote}));Object.assign(st,newGame(),{rev:st.rev,diceMode:st.diceMode||'virtual'});people.forEach(p=>addPlayer(st,p.name,p.remote))}
  else throw Error('Acció no vàlida.');
- st.rev++;return st
+ nameEffectPowers(st);st.rev++;return st
 }
 function publicView(st,actor){const v=JSON.parse(JSON.stringify(st));delete v.deck;delete v.draftOrder;if(v.pending)v.pending=v.pending.view;v.players=v.players.map((p,i)=>({...p,ready:!!p.choice,choice:actor===i?p.choice:null}));v.actor=actor;return v}
 return{TRACKS,RACERS,BY,eventInfo,WORLD_EVENTS,newGame,addPlayer,act,publicView,shuffle,die,rivalOptions,rivalLabels};
