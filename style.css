@@ -109,3 +109,15 @@ button,input{font:inherit}button{border:0;cursor:pointer;touch-action:manipulati
 .tactile-path{display:grid;gap:6px;border-radius:12px;padding:8px;background:#0e1a34}.tactile-track{display:flex;flex-wrap:wrap;gap:4px;align-items:center}
 .path-tile,.path-end{min-width:32px;min-height:40px;padding:3px;border-radius:8px;background:#283b56;color:#ecf4ff;display:grid;place-items:center;flex:0 0 auto;font-weight:900}.path-tile svg{width:29px;height:29px}
 .path-end{border:2px solid #fff3ad;background:#ffdd75;color:#26324b;padding:5px 9px;box-shadow:0 3px 0 #bd913f;cursor:pointer}
+
+/* Picardia: one shared offensive/defensive decision, close rivals only. */
+.trick-badge{display:inline-block;font-size:.67rem;padding:2px 6px;border-radius:20px;margin-top:3px;background:#ffe19a20;color:#ffdd85;font-weight:800}.trick-badge.spent{color:#8da0ba;background:#ffffff0b}
+.rival-menu{background:linear-gradient(145deg,#392950,#1e2947);padding:10px;border:1px solid #dca4ff66;border-radius:14px;margin-bottom:10px}.rival-menu h3{margin:0;color:#ffe09f;font-size:1rem}.rival-menu p{margin:4px 0 8px;color:#d1cee3}
+.rival-choice{display:grid;gap:6px;border-top:1px solid #ffffff25;padding:7px 0}.rival-id{display:flex;align-items:center;gap:8px}.rival-id svg{height:39px;width:39px;background:var(--c);border-radius:11px;padding:3px}.rival-id small{display:block;color:#b5c3df;font-size:.73rem}
+.rival-buttons{display:flex;gap:5px;flex-wrap:wrap}.rival-buttons .btn{flex:1;font-size:.76rem;min-height:39px}
+.duel-panel{border:2px solid #db99ff;box-shadow:0 12px 32px #15112e80,0 0 16px #a966e84d;background:linear-gradient(150deg,#35224f,#14213c);align-self:start;text-align:center;padding:16px;animation:duel-enter .4s ease both}
+.duel-panel h2{color:#ffe295;margin:8px 0;font-size:clamp(1.3rem,3vw,2rem)}.duel-faces{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:8px;margin:12px 0}.duel-faces>div{border:1px solid var(--c);background:#ffffff0b;border-radius:12px;padding:8px;display:grid;justify-items:center;gap:3px}.duel-faces svg{width:100%;height:auto;max-width:92px;background:var(--c);border-radius:15px}.duel-faces strong{overflow-wrap:anywhere}.duel-faces span{color:#b4c6df;font-size:.75rem}.duel-vs{color:#ffdc7f;font-size:1.35rem}
+.duel-effect{padding:10px;border:1px solid #ffffff22;border-radius:10px;font-weight:700;background:#0b152d}.duel-actions{display:grid;gap:7px}.duel-actions .btn{white-space:normal}.duel-result{display:grid;gap:4px;border:1px solid #ffbd7955;background:#4b2b32;color:#ffddad;padding:9px;border-radius:10px;animation:duel-enter .4s ease both}.duel-result.blocked{background:#234e55;color:#b6ffe0;border-color:#76dec477}.duel-result b{font-size:.77rem;letter-spacing:.04em}
+@keyframes duel-enter{from{transform:scale(.97);opacity:0}to{transform:scale(1);opacity:1}}
+@media(prefers-reduced-motion:reduce){.duel-panel,.duel-result{animation:none}}
+.rival-menu{max-height:min(42vh,310px);overflow-y:auto;scrollbar-color:#b982df #221e40}.rival-menu .small{line-height:1.35}

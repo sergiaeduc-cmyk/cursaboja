@@ -56,14 +56,14 @@ function shuffle(a,rng){a=a.slice();for(let i=a.length-1;i>0;i--){const j=rand(r
 function assert(x,msg){if(!x)throw Error(msg)}
 function newGame(){return {phase:'lobby',rev:0,rounds:4,players:[],race:0,turn:-1,track:0,market:[],deck:[],draftOrder:[],draftIndex:0,finish:[],last:null,log:[],history:[],pending:null,armed:false,created:Date.now()}}
 function validName(name){return String(name||'').trim().replace(/\s+/g,' ').slice(0,20)}
-function addPlayer(st,name,remote=false){assert(st.phase==='lobby','La partida ja ha començat.');assert(st.players.length<8,'La sala és plena.');name=validName(name);assert(name.length>0,'Escriu un nom.');assert(!st.players.some(p=>p.name.toLocaleLowerCase()===name.toLocaleLowerCase()),'Aquest nom ja està ocupat.');const p={name,remote,team:[],used:[],choice:null,score:0,pos:0,racer:null,turns:0,powerUsed:false,color:colors[st.players.length]};st.players.push(p);return st.players.length-1}
+function addPlayer(st,name,remote=false){assert(st.phase==='lobby','La partida ja ha començat.');assert(st.players.length<8,'La sala és plena.');name=validName(name);assert(name.length>0,'Escriu un nom.');assert(!st.players.some(p=>p.name.toLocaleLowerCase()===name.toLocaleLowerCase()),'Aquest nom ja està ocupat.');const p={name,remote,team:[],used:[],choice:null,score:0,pos:0,racer:null,turns:0,powerUsed:false,trickUsed:false,color:colors[st.players.length]};st.players.push(p);return st.players.length-1}
 function log(st,text){st.log=[text,...st.log].slice(0,8)}
 function refill(st){while(st.market.length<6&&st.deck.length)st.market.push(st.deck.shift())}
 function start(st,rng,mode){assert(st.phase==='lobby','Ja heu començat.');assert(st.players.length>=2,'Calen almenys dos jugadors.');const n=st.players.length;st.deck=shuffle(RACERS.map(r=>r.id),rng);st.market=[];st.race=0;st.track=0;st.history=[];st.finish=[];st.last=null;st.log=[];st.players.forEach(p=>{p.team=[];p.used=[];p.score=0;p.choice=null;p.racer=null;p.pos=0})
  if(mode==='quick'){for(let i=0;i<4;i++)for(const p of st.players)p.team.push(st.deck.shift());st.phase='choose';st.turn=-1;log(st,'Els equips sorpresa ja estan repartits! Trieu corredor.');return}
  let order=shuffle(st.players.map((_,i)=>i),rng);st.draftOrder=Array.from({length:4},(_,r)=>r%2?order.slice().reverse():order.slice()).flat();st.draftIndex=0;st.turn=st.draftOrder[0];refill(st);st.phase='draft';log(st,'Trieu quatre atletes amb poders diferents!');}
 function draft(st,seat,id){assert(st.phase==='draft'&&seat===st.turn,'No és el teu torn de fitxatge.');assert(st.market.includes(id),'Aquest atleta ja no és disponible.');st.market.splice(st.market.indexOf(id),1);st.players[seat].team.push(id);log(st,st.players[seat].name+' ha fitxat '+BY[id].name+'!');refill(st);st.draftIndex++;if(st.draftIndex===st.draftOrder.length){st.phase='choose';st.turn=-1;log(st,'Equips llestos! Trieu el corredor de la primera cursa.')}else st.turn=st.draftOrder[st.draftIndex]}
-function choose(st,seat,id,rng){assert(st.phase==='choose','Ara no es tria atleta.');const p=st.players[seat];assert(p.team.includes(id)&&!p.used.includes(id),'Aquest atleta no està disponible.');p.choice=id;if(st.players.every(q=>q.choice)){st.players.forEach(q=>{q.racer=q.choice;q.used.push(q.choice);q.choice=null;q.pos=0;q.turns=0;q.powerUsed=false});st.finish=[];st.last=null;st.pending=null;st.armed=false;st.phase='race';st.turn=rand(rng,st.players.length);log(st,TRACKS[st.track].name+'! Comença '+st.players[st.turn].name+'.')}}
+function choose(st,seat,id,rng){assert(st.phase==='choose','Ara no es tria atleta.');const p=st.players[seat];assert(p.team.includes(id)&&!p.used.includes(id),'Aquest atleta no està disponible.');p.choice=id;if(st.players.every(q=>q.choice)){st.players.forEach(q=>{q.racer=q.choice;q.used.push(q.choice);q.choice=null;q.pos=0;q.turns=0;q.powerUsed=false;q.trickUsed=false});st.finish=[];st.last=null;st.pending=null;st.armed=false;st.phase='race';st.turn=rand(rng,st.players.length);log(st,TRACKS[st.track].name+'! Comença '+st.players[st.turn].name+'.')}}
 function isFinished(st,seat){return st.finish.includes(seat)}
 function nearest(st,seat,dir){let p=st.players[seat],best=-1,bestDist=Infinity;st.players.forEach((q,i)=>{if(i===seat||isFinished(st,i))return;let dist=(q.pos-p.pos)*dir;if(dist>0&&dist<bestDist){best=i;bestDist=dist}});return best}
 function podiumNeeded(st){return Math.min(3,st.players.length)}
@@ -163,7 +163,47 @@ function stage(st,seat){
  throw Error('Pas de torn no vàlid.');
 }
 
-function next(st){assert(st.phase==='raceEnd','La cursa encara no ha acabat.');if(st.race+1>=st.rounds){st.phase='gameOver';st.turn=-1;log(st,'Les quatre curses s’han acabat!');return}st.race++;st.track=st.race%TRACKS.length;st.phase='choose';st.last=null;st.pending=null;st.armed=false;st.players.forEach(p=>{p.choice=null;p.pos=0;p.racer=null;p.powerUsed=false;p.turns=0});st.finish=[];log(st,'Nova pista! Trieu un atleta que encara no hagi corregut.')}
+
+// Each racer has one Picardia token per race, spent either offensively or as
+// a reaction. Attacks are local to the track, never affect finishers or score,
+// and resolve separately from ordinary movement and landing effects.
+const rivalLabels={push:'Empenta trapella',swap:'Canvi de lloc'};
+function rivalOptions(st,seat){
+ const v=st.pending?.view||st.pending,p=st.players[seat],len=TRACKS[st.track].length;
+ if(st.phase!=='race'||st.turn!==seat||v?.stage!=='pass'||!p||p.trickUsed||p.pos>=len)return [];
+ return st.players.flatMap((q,i)=>{
+  if(i===seat||isFinished(st,i)||q.pos>=len)return [];
+  const d=q.pos-p.pos,list=[];
+  if(q.pos>0&&Math.abs(d)<=2)list.push({kind:'push',target:i,delta:Math.min(2,q.pos)});
+  if(d>0&&d<=3)list.push({kind:'swap',target:i,delta:d});
+  return list;
+ })
+}
+function challenge(st,seat,kind,target){
+ assertTurn(st,seat);assert(Number.isInteger(target)&&rivalOptions(st,seat).some(x=>x.kind===kind&&x.target===target),'Aquesta picardia no està disponible.');
+ const pending=st.pending,v=pending.view,p=st.players[seat],q=st.players[target];
+ p.trickUsed=true;pending.outcome.players[seat].trickUsed=true;
+ v.stage='duel';v.duel={attacker:seat,target,kind,canBlock:!q.trickUsed};v.travel=0;v.at=Date.now();
+ // With no token left a rival cannot block; resolution remains explicit
+ // so neither the TV nor phone advances before the affected player is ready.
+}
+function react(st,seat,decision){
+ const pending=st.pending,v=pending?.view,d=v?.duel;
+ assert(st.phase==='race'&&v?.stage==='duel'&&d&&d.target===seat&&st.turn===d.attacker,'Només pot reaccionar el corredor afectat.');
+ assert(decision==='accept'||decision==='block','Tria acceptar o defensar-te.');
+ const a=st.players[d.attacker],q=st.players[seat],beforeA=a.pos,beforeQ=q.pos,o=pending.outcome;
+ if(decision==='block'){assert(!q.trickUsed,'Ja has gastat la teva picardia.');q.trickUsed=true;o.players[seat].trickUsed=true}
+ else if(d.kind==='swap'){[a.pos,q.pos]=[q.pos,a.pos]}
+ else if(d.kind==='push')q.pos=Math.max(0,q.pos-2);
+ const note=decision==='block'?q.name+' ha bloquejat la picardia de '+a.name+'!':d.kind==='swap'?a.name+' i '+q.name+' intercanvien posicions!':a.name+' empeny '+q.name+' −'+(beforeQ-q.pos)+' caselles!';
+ o.players[d.attacker].pos=a.pos;o.players[seat].pos=q.pos;
+ o.last.after=a.pos;o.last.notes=[...o.last.notes,note];log(o,'⚔️ '+note);
+ const who=d.kind==='push'&&decision==='accept'?seat:d.attacker;
+ st.last={seat:who,first:o.last.first,die:o.last.die,before:who===seat?beforeQ:beforeA,after:st.players[who].pos,notes:[note],at:Date.now()};
+ log(st,'⚔️ '+note);
+ v.stage='pass';v.notes=[note];v.duelResult={...d,decision,note};v.duel=null;v.travel=Math.max(Math.abs(a.pos-beforeA),Math.abs(q.pos-beforeQ));v.at=Date.now();
+}
+function next(st){assert(st.phase==='raceEnd','La cursa encara no ha acabat.');if(st.race+1>=st.rounds){st.phase='gameOver';st.turn=-1;log(st,'Les quatre curses s’han acabat!');return}st.race++;st.track=st.race%TRACKS.length;st.phase='choose';st.last=null;st.pending=null;st.armed=false;st.players.forEach(p=>{p.choice=null;p.pos=0;p.racer=null;p.powerUsed=false;p.trickUsed=false;p.turns=0});st.finish=[];log(st,'Nova pista! Trieu un atleta que encara no hagi corregut.')}
 function act(st,actor,action,data={},rng=Math.random){const host=actor===-1;let seat=host?Number(data.seat):actor;
  const checkSeat=()=>assert(Number.isInteger(seat)&&seat>=0&&seat<st.players.length,'Jugador no vàlid.');
  if(action==='add'){assert(host,'Només la tele pot afegir jugadors locals.');addPlayer(st,data.name,false)}
@@ -175,11 +215,13 @@ function act(st,actor,action,data={},rng=Math.random){const host=actor===-1;let 
  else if(action==='disarm'){checkSeat();arm(st,seat,false)}
  else if(action==='roll'){checkSeat();begin(st,seat,!!data.power,rng)}
  else if(action==='step'){checkSeat();stage(st,seat)}
+ else if(action==='challenge'){checkSeat();challenge(st,seat,String(data.kind||''),Number(data.target))}
+ else if(action==='react'){checkSeat();react(st,seat,String(data.decision||''))}
  else if(action==='next'){assert(host,'La tele continua el concurs.');next(st)}
  else if(action==='restart'){assert(host&&st.phase==='gameOver','La partida encara no ha acabat.');const people=st.players.map(p=>({name:p.name,remote:p.remote}));Object.assign(st,newGame(),{rev:st.rev});people.forEach(p=>addPlayer(st,p.name,p.remote))}
  else throw Error('Acció no vàlida.');
  st.rev++;return st
 }
 function publicView(st,actor){const v=JSON.parse(JSON.stringify(st));delete v.deck;delete v.draftOrder;if(v.pending)v.pending=v.pending.view;v.players=v.players.map((p,i)=>({...p,ready:!!p.choice,choice:actor===i?p.choice:null}));v.actor=actor;return v}
-return{TRACKS,RACERS,BY,eventInfo,newGame,addPlayer,act,publicView,shuffle,die};
+return{TRACKS,RACERS,BY,eventInfo,newGame,addPlayer,act,publicView,shuffle,die,rivalOptions,rivalLabels};
 });

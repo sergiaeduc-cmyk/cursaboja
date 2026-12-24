@@ -1,4 +1,4 @@
-CURSA BOJA! · Versió 2.1 · Ritme de taula
+CURSA BOJA! · Versió 2.2 · Picardia entre rivals
 Un joc familiar original de curses fantàstiques amb 38 atletes i quatre pistes.
 2–8 persones · quatre curses · una tele i telèfons mòbils, o una sola pantalla.
 
@@ -6,7 +6,7 @@ JUGAR EN UNA SOLA PANTALLA (sense connexió)
 Obre index.html en un navegador d'ordinador amb la resta de fitxers a la mateixa
 carpeta. Prem «Juga amb una sola pantalla». Afegeix 2–8 noms i tria com fer els
 equips: sorpresa o fitxatges. La competició local es conserva en el navegador.
-La versió Cursa-Boja-2.1.html és autònoma i no necessita cap altre fitxer.
+La versió Cursa-Boja-2.2.html és autònoma i no necessita cap altre fitxer.
 
 AMB MÒBILS A LA MATEIXA XARXA O PUBLICAT A INTERNET
 Per a una xarxa domèstica de confiança: instal·la Node.js 20 o posterior, extreu
@@ -54,3 +54,20 @@ valida cada fase, les sincronitza amb els mòbils i no mostra anticipadament
 els resultats dels esdeveniments. No s'han canviat les puntuacions ni els equips.
 El destí de la tirada també queda ressaltat: toca la casella a la tele o a la
 petita ruta del mòbil per avançar la fitxa.
+
+
+NOU A LA VERSIÓ 2.2 · PICARDIA
+Cada corredor té UNA fitxa de picardia per cursa. Després de moure i resoldre
+la seva casella, abans de passar el torn, pot triar una jugada si té un rival
+prou a prop:
+• Empenta trapella: un rival com a màxim a 2 caselles (inclosa la mateixa)
+  retrocedeix fins a 2, sense baixar de la sortida.
+• Canvi de lloc: intercanvia posicions amb un rival fins a 3 caselles al davant.
+El rival afectat decideix si accepta el resultat i conserva la seva fitxa,
+o si gasta la fitxa per bloquejar la jugada. L'atacant gasta la seva fitxa
+sempre. Un rival que ja l'ha gastada només pot acceptar. Els mòbils mostren
+la decisió a la persona afectada, i el torn espera que respongui. La tele
+també permet resoldre la decisió si jugueu tots plegats. No es pot atacar
+qui ja ha arribat a meta ni activar la picardia quan tu hi has arribat.
+Les picardies no activen una segona casella especial: evita cadenes
+infinites. Tothom recupera la fitxa a la cursa següent.
