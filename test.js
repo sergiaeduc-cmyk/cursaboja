@@ -37,7 +37,7 @@ test('real HTTP: room code, join, both devices, secret choice, refresh, stale ro
  async function req(body,orig=origin){let r=await fetch(origin+'/api',{method:'POST',headers:{Origin:orig,'Content-Type':'application/json'},body:JSON.stringify(body)});return [r.status,await r.json()]}
  const call=async(body)=>{let [status,r]=await req(body);assert.equal(status,200,JSON.stringify(r));return r};
  try{
-  let page=await fetch(origin);assert.equal(page.status,200);assert((await page.text()).includes('Cursa Boja!'));let host=await call({op:'create'});assert.match(host.code,/^[A-Z2-9]{6}$/);
+  let page=await fetch(origin);assert.equal(page.status,200);assert((await page.text()).includes('Cursa Boja!'));const artRes=await fetch(origin+'/art.js');assert.equal(artRes.status,200);assert((await artRes.text()).includes('function avatar'));let host=await call({op:'create'});assert.match(host.code,/^[A-Z2-9]{6}$/);
   let a=await call({op:'join',code:host.code,name:'Alfa'}),b=await call({op:'join',code:host.code,name:'Beta'});const hc={code:host.code,token:host.token},ac={code:host.code,token:a.token},bc={code:host.code,token:b.token};
   let view=await call({op:'state',...hc});assert.equal(view.state.players.length,2);assert.equal((await req({op:'state',code:host.code,token:'bad'}))[0],400);
   view=await call({op:'action',...hc,rev:view.state.rev,action:'start',data:{mode:'quick'}});assert.equal(view.state.phase,'choose');
@@ -53,9 +53,19 @@ test('real HTTP: room code, join, both devices, secret choice, refresh, stale ro
 test('local UI via actual application entry script: lobby, selection, races, restart',async()=>{
  const events={},storage=new Map(),inputs={},app={innerHTML:'',className:'',querySelectorAll:()=>[],addEventListener:(k,fn)=>events[k]=fn};
  const ctx=vm.createContext({document:{querySelector:s=>s==='#app'?app:inputs[s]||null,title:''},location:{protocol:'file:',search:'',origin:'null'},URLSearchParams,localStorage:{getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)},console,setTimeout,clearTimeout,window:{matchMedia:()=>({matches:true})},globalThis:null,Math,Date});ctx.globalThis=ctx;ctx.window=ctx;
- vm.runInContext(fs.readFileSync(__dirname+'/game.js','utf8'),ctx);vm.runInContext(fs.readFileSync(__dirname+'/app.js','utf8'),ctx);
+ vm.runInContext(fs.readFileSync(__dirname+'/game.js','utf8'),ctx);vm.runInContext(fs.readFileSync(__dirname+'/art.js','utf8'),ctx);vm.runInContext(fs.readFileSync(__dirname+'/app.js','utf8'),ctx);
  async function click(action,data={}){await events.click({target:{closest:()=>({dataset:{action,...data},disabled:false})},preventDefault(){}})}
- assert(app.innerHTML.includes('CURSA'));await click('local');inputs['#playerName']={value:'Test A'};await click('add');inputs['#playerName'].value='Test B';await click('add');assert(app.innerHTML.includes('Test B'));await click('startQuick');
- let game=()=>JSON.parse(storage.get('cursa-boja-local-v1'));for(let race=0;race<4;race++){assert(app.innerHTML.includes('Qui s’atreveix'));for(let i=0;i<2;i++){let p=game().players[i];await click('choose',{seat:i,id:p.team.find(id=>!p.used.includes(id))})}assert(app.innerHTML.includes('board-shell'));let loops=0;while(game().phase==='race'){await click('roll',{seat:game().turn});assert(++loops<500)}assert(app.innerHTML.includes('Podi de'));await click('next')}
+ assert(app.innerHTML.includes('CURSA'));assert(app.innerHTML.includes('racer-art'));await click('local');inputs['#playerName']={value:'Test A'};await click('add');inputs['#playerName'].value='Test B';await click('add');assert(app.innerHTML.includes('Test B'));await click('startQuick');
+ let game=()=>JSON.parse(storage.get('cursa-boja-local-v1'));for(let race=0;race<4;race++){assert(app.innerHTML.includes('Qui s’atreveix'));for(let i=0;i<2;i++){let p=game().players[i];await click('choose',{seat:i,id:p.team.find(id=>!p.used.includes(id))})}assert(app.innerHTML.includes('board-shell'));assert(app.innerHTML.includes('world-art'));assert(app.innerHTML.includes('event-art'));assert(app.innerHTML.includes('dice-art'));assert.equal((app.innerHTML.match(/data-pos=/g)||[]).length,32);let loops=0;while(game().phase==='race'){await click('roll',{seat:game().turn});assert(++loops<500)}assert(app.innerHTML.includes('Podi de'));await click('next')}
  assert(app.innerHTML.includes('Classificació general'));assert.equal(game().phase,'gameOver');await click('restart');assert.equal(game().phase,'lobby');console.log('Complete local UI flow rendered.')
+});
+
+test('visual 2.0: all 38 hand-drawn SVGs, 4 original landscapes, 5 event icons, six die faces',()=>{
+ const A=require('./art.js');
+ assert.deepEqual([...A.ids].sort(),E.RACERS.map(r=>r.id).sort());
+ const av=E.RACERS.map(r=>A.avatar(r.id));assert.equal(new Set(av).size,38);
+ for(const svg of av){assert(svg.startsWith('<svg'));assert(svg.includes('racer-body'));assert(!svg.includes('undefined'));assert(svg.endsWith('</svg>'))}
+ const worlds=E.TRACKS.map(t=>A.scenery(t.theme));assert.equal(new Set(worlds).size,4);for(const w of worlds)assert(w.includes('world-art')&&w.includes('viewBox="0 0 1000 340"'));
+ for(const k of Object.keys(E.eventInfo))assert(A.event(k).includes('event-art'));assert.equal(new Set(Array.from({length:6},(_,i)=>A.die(i+1))).size,6);
+ console.log('38 drawn athletes, four worlds, events, dice and board art checked.');
 });

@@ -1,1 +1,1 @@
-{"name":"cursa-boja","version":"0.1.0","private":true,"description":"Curses de fantasia familiars per a 2–8 jugadors","scripts":{"start":"node server.js","test":"node --test test.js"},"engines":{"node":">=20"},"license":"UNLICENSED"}
+{"name":"cursa-boja","version":"2.0.0","private":true,"description":"Curses de fantasia familiars per a 2–8 jugadors","scripts":{"start":"node server.js","test":"node --test test.js"},"engines":{"node":">=20"},"license":"UNLICENSED"}

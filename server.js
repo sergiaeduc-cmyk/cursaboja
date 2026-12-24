@@ -25,7 +25,7 @@ function dispatch(q){clean();if(!q||typeof q!=='object')throw Error('Petició no
  }
  throw Error('Acció no vàlida.')
 }
-const assets={'/':'index.html','/index.html':'index.html','/game.js':'game.js','/app.js':'app.js','/style.css':'style.css','/qr.js':'qr.js'};
+const assets={'/':'index.html','/index.html':'index.html','/game.js':'game.js','/app.js':'app.js','/art.js':'art.js','/style.css':'style.css','/qr.js':'qr.js'};
 const mime={'.html':'text/html; charset=utf-8','.js':'application/javascript; charset=utf-8','.css':'text/css; charset=utf-8'};
 const server=http.createServer((req,res)=>{
  let url;try{url=new URL(req.url,'http://localhost')}catch{return json(res,400,{error:'URL no vàlida'})}
