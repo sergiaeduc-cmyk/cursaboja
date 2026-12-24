@@ -1,0 +1,42 @@
+CURSA BOJA! · Prototip 0.1
+Un joc familiar original de curses fantàstiques amb 38 atletes i quatre pistes.
+2–8 persones · quatre curses · una tele i telèfons mòbils, o una sola pantalla.
+
+JUGAR EN UNA SOLA PANTALLA (sense connexió)
+Obre index.html en un navegador d'ordinador amb la resta de fitxers a la mateixa
+carpeta. Prem «Juga amb una sola pantalla». Afegeix 2–8 noms i tria com fer els
+equips: sorpresa o fitxatges. La competició local es conserva en el navegador.
+La versió Cursa-Boja.html és autònoma i no necessita cap altre fitxer.
+
+AMB MÒBILS A LA MATEIXA XARXA O PUBLICAT A INTERNET
+Per a una xarxa domèstica de confiança: instal·la Node.js 20 o posterior, extreu
+la carpeta del joc i executa «node server.js» en un terminal. Obre a l'ordinador
+http://localhost:8080. Per als mòbils, fes servir l'adreça IP local de l'ordinador
+(p. ex. http://192.168.1.20:8080). Si jugueu a través d'una URL pública (com
+Render), obriu aquella adreça tant a la tele com als mòbils. Prem «Crea una sala
+multijugador». Cada mòbil escaneja el QR (amb l'adreça de xarxa accessible per
+als dispositius, no localhost) o introdueix el codi i el seu nom.
+El servidor no desa comptes ni noms a disc; les sales expiren després de sis
+hores sense activitat i es perden si el servidor es reinicia. A la Wi-Fi local
+el trànsit és HTTP: feu servir sobrenoms i una xarxa de confiança.
+Si un telèfon es desconnecta, pot recarregar la pàgina per recuperar la seva
+plaça, sempre que la sala i el seu navegador conservin la sessió.
+
+REGLES
+1. Cada jugador rep o fitxa quatre corredors diferents.
+2. Tria un atleta per cursa; els atletes usats no es poden repetir durant el torneig.
+3. Per torns, tira el dau de sis cares. El teu atleta modifica el moviment amb
+   el seu poder únic. Alguns tenen un poder activable una vegada per cursa.
+4. Si aterres en una casella especial, aplica el seu efecte una sola vegada.
+5. Els tres primers obtenen 6, 4 i 2 punts (si només sou dos, 6 i 4); la cursa
+   s'acaba quan el podi és complet. Després de quatre curses, guanya qui té més punts.
+6. Si hi ha empat en la classificació final es comparteix la copa.
+
+PROTOTIP
+Tots els noms, poders i circuits són originals de Cursa Boja. Les icones
+són emojis estàndard. La biblioteca QRCode original de Kazuhiko Arase
+s'atribueix al fitxer LICENSE-QR.txt. Sense música, ni fitxers de Sofà Party,
+ni recursos externs. Aquesta primera versió està preparada per jugar i
+anar ajustant equilibris, personatges i pistes segons les proves familiars.
+
+PROVES: node --test test.js

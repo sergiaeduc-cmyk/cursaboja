@@ -1,0 +1,137 @@
+/* Cursa Boja — original family racing game. Shared, deterministic rules (server and offline). */
+(function(root,factory){const game=factory();if(typeof module==='object')module.exports=game;else root.CursaBoja=game})(typeof globalThis!=='undefined'?globalThis:this,function(){
+'use strict';
+const TRACKS=[
+ {name:'Neó Tropical',theme:'neon',icon:'🌴',length:31,events:{5:'boost',10:'mud',15:'boost',20:'surprise',26:'boost'}},
+ {name:'El Volcà Trapella',theme:'volcano',icon:'🌋',length:31,events:{4:'mud',8:'boost',12:'surprise',17:'mud',22:'boost',27:'surprise'}},
+ {name:'Glacera Galàctica',theme:'ice',icon:'🧊',length:31,events:{3:'ice',7:'boost',11:'ice',16:'mud',21:'ice',25:'surprise',29:'boost'}},
+ {name:'La Lluna Boja',theme:'space',icon:'🪐',length:31,events:{4:'boost',9:'surprise',13:'mud',18:'portal',23:'surprise',28:'mud'}}
+];
+const eventInfo={boost:{icon:'⚡',name:'Turbo',text:'+2 caselles'},mud:{icon:'🌀',name:'Parany',text:'−2 caselles'},ice:{icon:'❄️',name:'Gel',text:'+1 casella'},surprise:{icon:'🎁',name:'Sorpresa',text:'Entre −1 i +3'},portal:{icon:'🪐',name:'Portal',text:'+3 caselles'}};
+const entries=[
+ ['rocket','Coetó','🚀','#ff755d','Turbo de llançament','Amb un 5 o un 6, avança 2 caselles extra.'],
+ ['bounce','Boti','🏀','#ffae52','Rebot','Si surt 1 o 2, torna a tirar (es queda la segona tirada).'],
+ ['turtle','Tortugueta Turbo','🐢','#7cce87','Sense presses','Mai avança menys de 3 caselles amb el dau.'],
+ ['storm','Llampa','⚡','#f6d766','Descàrrega','Amb un 6, avança 3 caselles extra.'],
+ ['ghost','Boo de Sucre','👻','#b7a4ff','Intangible','Els paranys i les sorpreses negatives no li afecten.'],
+ ['kangaroo','Saltiró','🦘','#dc9a60','Saltar obstacles','Si acaba sobre un altre corredor, salta 2 caselles.'],
+ ['magnet','Imant-Man','🧲','#fa666e','Atracció','Si hi ha un rival 1–3 caselles al davant, avança 2 més.'],
+ ['slime','Bava','🟢','#9be85a','Empenta enganxosa','Si aterra amb un rival, aquest retrocedeix una casella.'],
+ ['penguin','Pingu Gelat','🐧','#64caff','Mestre del gel','Les caselles de gel donen 3 caselles extra en lloc d’1.'],
+ ['cheetah','Fletxa','🐆','#f1b64c','Ritme imparell','Amb un nombre imparell al dau, avança 1 més.'],
+ ['clock','Cronobot','🤖','#a7bddd','Metronòmic','Cada segon torn propi, avança 2 caselles extra.'],
+ ['yeti','Yeti Petit','🌨️','#9cdbef','Despertar','Si va últim en solitari o empatat, i no és a la sortida, guanya 2 caselles.'],
+ ['pirate','Capità Patapum','🏴‍☠️','#f36575','Canó de confeti','Amb un 6, el rival més proper al davant retrocedeix 2 caselles.'],
+ ['astro','Cosmonauta Cloc','👨‍🚀','#88baa6','Gravetat zero','Els portals li donen 5 caselles extra en lloc de 3.'],
+ ['cat','Mèu Mèu','🐱','#fdbd8a','Tercera vida','Amb un 3, avança 3 caselles extra.'],
+ ['ninja','Ninjo','🥷','#707bd8','Pas silenciós','Cada rival que supera en la tirada dona +1, màxim +2.'],
+ ['unicorn','Unicorn Espurna','🦄','#fc9de0','Purpurina','Si encara no ha arribat a la meitat, avança 1 més.'],
+ ['dragon','Drac Bruf','🐲','#f68a4b','Foc turbo','Un cop per cursa, activa el foc abans de tirar: +4 caselles.','active'],
+ ['frog','Granotxa','🐸','#8bdb74','Salt inesperat','Amb un 1, avança 5 caselles en lloc d’1.'],
+ ['octopus','Pop-Pop','🐙','#b27cf7','Abraçada múltiple','Si té dos o més rivals a 2 caselles o menys, guanya 2 caselles.'],
+ ['wizard','Magí','🧙','#ab82e7','Teletransport','Un cop per cursa, abans de tirar, salta +4 caselles.','active'],
+ ['robot','Robòtic 404','🦾','#83a9da','Codi 3-4','Amb un 3 o un 4, avança 2 més.'],
+ ['fox','Guineu Flash','🦊','#f49a50','Sortida en grup','Si comparteix casella amb algú després de l’inici, guanya 2 caselles.'],
+ ['snail','Cargol de Carreres','🐌','#92c78d','A poc a poc','Amb un 1 o un 2, avança 4 caselles.'],
+ ['parrot','Loro Xerrameca','🦜','#f5c95d','Eco del dau','Amb un 1, copia l’última tirada si era superior.'],
+ ['meteor','Meteorito','☄️','#fa8557','Impacte còsmic','Un cop per cursa, abans de tirar, activa +5 caselles i ignora el següent parany.','active'],
+ ['chef','Xef Truita','👨‍🍳','#ffc68d','Doble ració','Amb un 2, avança 4 caselles extra.'],
+ ['donut','Dònut Desbocat','🍩','#e8a4c9','Parell dolç','Amb un nombre parell al dau, avança 1 més.'],
+ ['dancer','Ballaroc','🩰','#ed92bf','Pirueta','Si cau en un parany, l’esquiva i avança 1 més.'],
+ ['drum','Tamborí','🥁','#efd277','Ritme contagiós','Si el corredor anterior ha tret un 6, guanya 2 caselles.'],
+ ['beaver','Castor Fuster','🦫','#cda383','Ponteig','Si travessa algun parany sense caure-hi, avança 2 més.'],
+ ['detective','Detectiu Pista','🔎','#84c9d3','Pista secreta','Si el moviment el deixa sobre una casella de sorpresa, suma 2 després de l’efecte.'],
+ ['mummy','Mòmia Molla','🧻','#d9cd9f','Embenat elàstic','Amb un 1, en mou 3 i el rival més proper al davant perd 1 casella.'],
+ ['chameleon','Camaleó Kiko','🦎','#63d4b8','Canvi de color','Un cop per cursa, tria una tirada de 6 en lloc del dau.','active'],
+ ['witch','Bruixa de Bossa','🧹','#b38acb','Encant turbo','Les caselles turbo li donen +4 en lloc de +2.'],
+ ['skate','Skate Pau','🛹','#6bd7e3','Esprint baixada','Quan supera almenys un rival amb el dau, avança 2 més.'],
+ ['oracle','Oracle Ovelleta','🐑','#dfd8ff','Profecia','Si el líder és almenys 6 caselles més endavant, avança 3 més.'],
+ ['jelly','Gelatina DJ','🪩','#f8a5ff','Festa disco','Un cop per cursa, abans de tirar, activa +3 i el rival més proper enrere avança 1.','active']
+];
+const RACERS=entries.map(([id,name,icon,color,power,desc,mode])=>({id,name,icon,color,power,desc,active:mode==='active'}));
+const BY=Object.fromEntries(RACERS.map(r=>[r.id,r]));
+const colors=['#ff7063','#68d8f6','#ffce60','#b7a2ff','#66e4ad','#ff91d2','#fa9d54','#c0ee72'];
+const rand=(rng,n)=>Math.min(n-1,Math.floor(rng()*n));const die=rng=>1+rand(rng,6);
+function shuffle(a,rng){a=a.slice();for(let i=a.length-1;i>0;i--){const j=rand(rng,i+1);[a[i],a[j]]=[a[j],a[i]]}return a}
+function assert(x,msg){if(!x)throw Error(msg)}
+function newGame(){return {phase:'lobby',rev:0,rounds:4,players:[],race:0,turn:-1,track:0,market:[],deck:[],draftOrder:[],draftIndex:0,finish:[],last:null,log:[],history:[],created:Date.now()}}
+function validName(name){return String(name||'').trim().replace(/\s+/g,' ').slice(0,20)}
+function addPlayer(st,name,remote=false){assert(st.phase==='lobby','La partida ja ha començat.');assert(st.players.length<8,'La sala és plena.');name=validName(name);assert(name.length>0,'Escriu un nom.');assert(!st.players.some(p=>p.name.toLocaleLowerCase()===name.toLocaleLowerCase()),'Aquest nom ja està ocupat.');const p={name,remote,team:[],used:[],choice:null,score:0,pos:0,racer:null,turns:0,powerUsed:false,color:colors[st.players.length]};st.players.push(p);return st.players.length-1}
+function log(st,text){st.log=[text,...st.log].slice(0,8)}
+function refill(st){while(st.market.length<6&&st.deck.length)st.market.push(st.deck.shift())}
+function start(st,rng,mode){assert(st.phase==='lobby','Ja heu començat.');assert(st.players.length>=2,'Calen almenys dos jugadors.');const n=st.players.length;st.deck=shuffle(RACERS.map(r=>r.id),rng);st.market=[];st.race=0;st.track=0;st.history=[];st.finish=[];st.last=null;st.log=[];st.players.forEach(p=>{p.team=[];p.used=[];p.score=0;p.choice=null;p.racer=null;p.pos=0})
+ if(mode==='quick'){for(let i=0;i<4;i++)for(const p of st.players)p.team.push(st.deck.shift());st.phase='choose';st.turn=-1;log(st,'Els equips sorpresa ja estan repartits! Trieu corredor.');return}
+ let order=shuffle(st.players.map((_,i)=>i),rng);st.draftOrder=Array.from({length:4},(_,r)=>r%2?order.slice().reverse():order.slice()).flat();st.draftIndex=0;st.turn=st.draftOrder[0];refill(st);st.phase='draft';log(st,'Trieu quatre atletes amb poders diferents!');}
+function draft(st,seat,id){assert(st.phase==='draft'&&seat===st.turn,'No és el teu torn de fitxatge.');assert(st.market.includes(id),'Aquest atleta ja no és disponible.');st.market.splice(st.market.indexOf(id),1);st.players[seat].team.push(id);log(st,st.players[seat].name+' ha fitxat '+BY[id].name+'!');refill(st);st.draftIndex++;if(st.draftIndex===st.draftOrder.length){st.phase='choose';st.turn=-1;log(st,'Equips llestos! Trieu el corredor de la primera cursa.')}else st.turn=st.draftOrder[st.draftIndex]}
+function choose(st,seat,id,rng){assert(st.phase==='choose','Ara no es tria atleta.');const p=st.players[seat];assert(p.team.includes(id)&&!p.used.includes(id),'Aquest atleta no està disponible.');p.choice=id;if(st.players.every(q=>q.choice)){st.players.forEach(q=>{q.racer=q.choice;q.used.push(q.choice);q.choice=null;q.pos=0;q.turns=0;q.powerUsed=false});st.finish=[];st.last=null;st.phase='race';st.turn=rand(rng,st.players.length);log(st,TRACKS[st.track].name+'! Comença '+st.players[st.turn].name+'.')}}
+function isFinished(st,seat){return st.finish.includes(seat)}
+function nearest(st,seat,dir){let p=st.players[seat],best=-1,bestDist=Infinity;st.players.forEach((q,i)=>{if(i===seat||isFinished(st,i))return;let dist=(q.pos-p.pos)*dir;if(dist>0&&dist<bestDist){best=i;bestDist=dist}});return best}
+function podiumNeeded(st){return Math.min(3,st.players.length)}
+function roll(st,seat,usePower,rng){
+ assert(st.phase==='race'&&st.turn===seat&&!isFinished(st,seat),'No és el teu torn de cursa.');
+ const p=st.players[seat],r=BY[p.racer],track=TRACKS[st.track];assert(r,'Atleta no vàlid.');
+ if(usePower)assert(r.active&&!p.powerUsed,'Aquest poder ja no està disponible.');
+ let first=die(rng),d=first,move=d,notes=[],before=p.pos,prev=st.last?.die||0,others=st.players.map((q,i)=>({i,pos:q.pos})).filter(q=>q.i!==seat&&!isFinished(st,q.i));
+ const bonus=(n,why)=>{move+=n;notes.push(why+' +'+n)};
+ if(usePower){p.powerUsed=true;if(r.id==='chameleon'){d=6;move=6;notes.push('Canvi de color: 6!')}else if(r.id==='meteor')bonus(5,'Impacte còsmic');else if(r.id==='jelly'){bonus(3,'Festa disco');const i=nearest(st,seat,-1);if(i>=0){st.players[i].pos=Math.min(track.length-1,st.players[i].pos+1);notes.push(st.players[i].name+' també balla +1')}}else bonus(4,r.power)}
+ p.turns++;
+ switch(r.id){
+  case 'rocket':if(d>=5)bonus(2,r.power);break;
+  case 'bounce':if(d<=2){d=die(rng);move=d;notes.push('Rebot: nou dau '+d)}break;
+  case 'turtle':if(d<3){move=3;notes.push('Sense presses: 3')}break;
+  case 'storm':if(d===6)bonus(3,r.power);break;
+  case 'magnet':if(others.some(q=>q.pos>before&&q.pos<=before+3))bonus(2,r.power);break;
+  case 'cheetah':if(d%2)bonus(1,r.power);break;
+  case 'clock':if(p.turns%2===0)bonus(2,r.power);break;
+  case 'yeti':if(before>0&&others.length&&others.every(q=>q.pos>=before))bonus(2,r.power);break;
+  case 'pirate':if(d===6){const i=nearest(st,seat,1);if(i>=0){st.players[i].pos=Math.max(0,st.players[i].pos-2);notes.push('Confeti! '+st.players[i].name+' −2')}}break;
+  case 'cat':if(d===3)bonus(3,r.power);break;
+  case 'ninja':{const n=Math.min(2,others.filter(q=>q.pos>before&&q.pos<before+move).length);if(n)bonus(n,r.power);break}
+  case 'unicorn':if(before<track.length/2)bonus(1,r.power);break;
+  case 'frog':if(d===1){move=5;notes.push('Salt! 5 caselles')}break;
+  case 'octopus':if(others.filter(q=>Math.abs(q.pos-before)<=2).length>=2)bonus(2,r.power);break;
+  case 'robot':if(d===3||d===4)bonus(2,r.power);break;
+  case 'fox':if(before>0&&others.some(q=>q.pos===before))bonus(2,r.power);break;
+  case 'snail':if(d<=2){move=4;notes.push('Cargol turbo: 4')}break;
+  case 'parrot':if(d===1&&prev>d){move=prev;notes.push('Eco: '+prev)}break;
+  case 'chef':if(d===2)bonus(4,r.power);break;
+  case 'donut':if(d%2===0)bonus(1,r.power);break;
+  case 'drum':if(prev===6)bonus(2,r.power);break;
+  case 'beaver':if(Object.entries(track.events).some(([pos,e])=>e==='mud'&&+pos>before&&+pos<before+move))bonus(2,r.power);break;
+  case 'mummy':if(d===1){move=3;notes.push('Embenat elàstic: 3');const i=nearest(st,seat,1);if(i>=0){st.players[i].pos=Math.max(0,st.players[i].pos-1);notes.push(st.players[i].name+' −1')}}break;
+  case 'skate':if(others.some(q=>q.pos>before&&q.pos<before+move))bonus(2,r.power);break;
+  case 'oracle':if(others.some(q=>q.pos>=before+6))bonus(3,r.power);break;
+ }
+ let at=Math.min(track.length,before+move);
+ if(r.id==='kangaroo'&&at<track.length&&others.some(q=>q.pos===at)){at=Math.min(track.length,at+2);notes.push('Saltar obstacles +2')}
+ if(r.id==='slime'&&at<track.length){let other=others.find(q=>q.pos===at);if(other){st.players[other.i].pos=Math.max(0,st.players[other.i].pos-1);notes.push(st.players[other.i].name+' rellisca −1')}}
+ let tile=track.events[at],effect=0;
+ if(tile==='boost')effect=r.id==='witch'?4:2;
+ if(tile==='mud')effect=r.id==='ghost'||(r.id==='meteor'&&usePower)?0:r.id==='dancer'?1:-2;
+ if(tile==='ice')effect=r.id==='penguin'?3:1;
+ if(tile==='portal')effect=r.id==='astro'?5:3;
+ if(tile==='surprise'){effect=[-1,1,2,3][rand(rng,4)];if(effect<0&&(r.id==='ghost'||(r.id==='meteor'&&usePower)))effect=0;if(r.id==='detective')effect+=2}
+ if(tile){notes.push(eventInfo[tile].name+': '+(effect>0?'+':'')+effect);at=Math.max(0,Math.min(track.length,at+effect))}
+ p.pos=at;
+ st.last={seat,first,die:d,before,after:at,notes,at:Date.now()};
+ log(st,p.name+' · '+r.name+' · 🎲 '+d+' · '+(at-before>=0?'+':'')+(at-before)+' caselles'+(notes.length?' · '+notes.join(' · '):''));
+ if(at>=track.length){st.finish.push(seat);const rank=st.finish.length,pts=[6,4,2][rank-1]||0;p.score+=pts;log(st,'🏁 '+p.name+' arriba en '+rank+'.a posició! +'+pts+' punts.');if(st.finish.length>=podiumNeeded(st)){st.history.push({track:st.track,finish:st.finish.slice(),scores:st.players.map(q=>q.score),race:st.race});st.phase='raceEnd';st.turn=-1;return}}
+ let nxt=seat;do{nxt=(nxt+1)%st.players.length}while(isFinished(st,nxt));st.turn=nxt
+}
+function next(st){assert(st.phase==='raceEnd','La cursa encara no ha acabat.');if(st.race+1>=st.rounds){st.phase='gameOver';st.turn=-1;log(st,'Les quatre curses s’han acabat!');return}st.race++;st.track=st.race%TRACKS.length;st.phase='choose';st.last=null;st.players.forEach(p=>{p.choice=null;p.pos=0;p.racer=null;p.powerUsed=false;p.turns=0});st.finish=[];log(st,'Nova pista! Trieu un atleta que encara no hagi corregut.')}
+function act(st,actor,action,data={},rng=Math.random){const host=actor===-1;let seat=host?Number(data.seat):actor;
+ const checkSeat=()=>assert(Number.isInteger(seat)&&seat>=0&&seat<st.players.length,'Jugador no vàlid.');
+ if(action==='add'){assert(host,'Només la tele pot afegir jugadors locals.');addPlayer(st,data.name,false)}
+ else if(action==='remove'){assert(host&&st.phase==='lobby','No es pot treure un jugador ara.');checkSeat();assert(!st.players[seat].remote,'El jugador connectat ha de sortir del seu mòbil.');st.players.splice(seat,1);/* only remove local seats before join order may shift; server tracks stable seats separately */}
+ else if(action==='start'){assert(host,'Només la tele pot començar.');start(st,rng,data.mode==='draft'?'draft':'quick')}
+ else if(action==='draft'){checkSeat();draft(st,seat,data.id)}
+ else if(action==='choose'){checkSeat();choose(st,seat,data.id,rng)}
+ else if(action==='roll'){checkSeat();roll(st,seat,!!data.power,rng)}
+ else if(action==='next'){assert(host,'La tele continua el concurs.');next(st)}
+ else if(action==='restart'){assert(host&&st.phase==='gameOver','La partida encara no ha acabat.');const people=st.players.map(p=>({name:p.name,remote:p.remote}));Object.assign(st,newGame(),{rev:st.rev});people.forEach(p=>addPlayer(st,p.name,p.remote))}
+ else throw Error('Acció no vàlida.');
+ st.rev++;return st
+}
+function publicView(st,actor){const v=JSON.parse(JSON.stringify(st));delete v.deck;delete v.draftOrder;v.players=v.players.map((p,i)=>({...p,ready:!!p.choice,choice:actor===i?p.choice:null}));v.actor=actor;return v}
+return{TRACKS,RACERS,BY,eventInfo,newGame,addPlayer,act,publicView,shuffle,die};
+});
