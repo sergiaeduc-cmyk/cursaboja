@@ -1,4 +1,4 @@
-CURSA BOJA! · Versió 2.5 · Salts i picardia de proximitat
+CURSA BOJA! · Versió 2.6 · Caselles encadenades i comandaments nets
 Un joc familiar original de curses fantàstiques amb 38 atletes i quatre pistes.
 2–8 persones · quatre curses · una tele i telèfons mòbils, o una sola pantalla.
 
@@ -6,7 +6,7 @@ JUGAR EN UNA SOLA PANTALLA (sense connexió)
 Obre index.html en un navegador d'ordinador amb la resta de fitxers a la mateixa
 carpeta. Prem «Juga amb una sola pantalla». Afegeix 2–8 noms i tria com fer els
 equips: sorpresa o fitxatges. La competició local es conserva en el navegador.
-La versió Cursa-Boja-2.5.html és autònoma i no necessita cap altre fitxer.
+La versió Cursa-Boja-2.6.html és autònoma i no necessita cap altre fitxer.
 
 AMB MÒBILS A LA MATEIXA XARXA O PUBLICAT A INTERNET
 Per a una xarxa domèstica de confiança: instal·la Node.js 20 o posterior, extreu
@@ -69,8 +69,8 @@ sempre. Un rival que ja l'ha gastada només pot acceptar. Els mòbils mostren
 la decisió a la persona afectada, i el torn espera que respongui. La tele
 també permet resoldre la decisió si jugueu tots plegats. No es pot atacar
 qui ja ha arribat a meta ni activar la picardia quan tu hi has arribat.
-Les picardies no activen una segona casella especial: evita cadenes
-infinites. Tothom recupera la fitxa a la cursa següent.
+Les picardies poden activar una casella especial quan hi acaba el corredor.
+Tothom recupera la fitxa a la cursa següent.
 
 
 NOU A LA VERSIÓ 2.3 · BIFURCACIONS I REGALS
@@ -80,7 +80,8 @@ tries el camí segur (manté el resultat del dau i el poder) o una drecera.
 La drecera té el seu propi dau: 4–6 et dona caselles extra, 1–3 et frena.
 El resultat del dau original no es modifica. Cada bifurcació només es pot
 triar una vegada per corredor i cursa, encara que retrocedeixis després.
-Les caselles especials s'apliquen on hagis acabat realment, sense cadenes.
+Les caselles especials s'apliquen on hagis acabat realment, també si un efecte
+t'hi porta. Cada corredor activa cada casella especial una vegada per torn.
 Totes les bifurcacions es mostren amb les dues rutes i resultats possibles.
 Les sorpreses es mantenen amagades fins que el jugador obre el regal: la
 tapa s'obre, hi ha partícules i es mostra el moviment real del resultat.
@@ -109,8 +110,8 @@ Cada circuit pot tenir fins a dos esdeveniments globals (després de 2 i 4
 torns per participant aproximadament), elegits entre dues cartes temàtiques
 sense repetir. Tornado, onada, drac, erupció, allau, vent del nord, pluja de
 meteorits i antigravetat afecten realment les posicions: ajuden els darrers,
-i en alguns casos fan retrocedir els líders, sense tocar el podi ni activar
-cadenes de caselles. Quan apareix un esdeveniment, la cursa s'atura, tothom
+i en alguns casos fan retrocedir els líders, sense tocar directament el podi. Si un corredor queda en una casella
+especial, se'n resol l'efecte. Quan apareix un esdeveniment, la cursa s'atura, tothom
 veu què passarà i els jugadors confirmen quan aplicar-lo i quan continuar.
 
 
@@ -131,3 +132,12 @@ Una vegada per atleta i torn, també després d'un turbo, un regal, un parany,
 una empenta, un intercanvi o un esdeveniment. Es mostra un pas de trobada
 separat perquè es pugui veure i confirmar el moviment de cada poder.
 La sortida compartida i la meta no activen aquests poders.
+
+NOU A LA VERSIÓ 2.6 · CASSELLES ENCADENADES
+Les arribades per dau, poder, duel de picardia o esdeveniment a una casella
+especial activen el seu efecte, confirmat en un pas separat. Primer es resolen
+els contactes entre corredors i després la casella d'arribada efectiva.
+Cada corredor activa una mateixa casella especial només una vegada dins del
+torn en curs, encara que hi torni (així mai no hi ha bucles infinits).
+Els mòbils mostren només la pròpia fitxa de corredor i les decisions/controls
+del torn; el tauler i la classificació visual completa queden a la tele.

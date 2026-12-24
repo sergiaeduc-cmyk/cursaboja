@@ -100,6 +100,26 @@ function scoreArrivals(st,seat){
  }
  let nxt=seat;do{nxt=(nxt+1)%st.players.length}while(isFinished(st,nxt));st.turn=nxt;
 }
+// Every special-square landing uses the same athlete-specific effects.
+function tileEffect(p,tile,rng,notes){
+ const r=BY[p.racer];let effect=0;
+ if(tile==='boost'){effect=r.id==='witch'?4:2;if(r.id==='witch')notes.push(r.power+': +4 en total')}
+ if(tile==='mud'){
+  effect=r.id==='ghost'?0:r.id==='dancer'?1:-2;
+  if(r.id==='ghost')notes.push(r.power+': parany ignorat');
+  if(r.id==='dancer')notes.push(r.power+': parany esquivat, +1');
+  if(r.id==='meteor'&&p.meteorShield){effect=0;p.meteorShield=false;notes.push('Escut còsmic: parany esquivat')}
+ }
+ if(tile==='ice'){effect=r.id==='penguin'?3:1;if(r.id==='penguin')notes.push(r.power+': +3 en total')}
+ if(tile==='portal'){effect=r.id==='astro'?5:3;if(r.id==='astro')notes.push(r.power+': +5 en total')}
+ if(tile==='surprise'){
+  effect=[-1,1,2,3][rand(rng,4)];
+  if(effect<0&&r.id==='ghost'){effect=0;notes.push(r.power+': sorpresa negativa ignorada')}
+  if(effect<0&&r.id==='meteor'&&p.meteorShield){effect=0;p.meteorShield=false;notes.push('Escut còsmic: sorpresa negativa esquivada')}
+  if(r.id==='detective'){effect+=2;notes.push(r.power+' +2')}
+ }
+ return effect;
+}
 function roll(st,seat,usePower,rng,route=null){
  assert(st.phase==='race'&&st.turn===seat&&!isFinished(st,seat),'No és el teu torn de cursa.');
  const p=st.players[seat],r=BY[p.racer],track=TRACKS[st.track];assert(r,'Atleta no vàlid.');
@@ -142,24 +162,10 @@ function roll(st,seat,usePower,rng,route=null){
  p.pos=at;
  contactPowers(st,[seat,...others.filter(q=>q.pos!==st.players[q.i].pos).map(q=>q.i)],contactUsed,notes);
  at=p.pos;
- const collisionAt=at,collisionNotes=notes.slice(preNotes.length),collisionPositions=st.players.map(q=>q.pos);let tile=track.events[at],effect=0;
+ const collisionAt=at,collisionNotes=notes.slice(preNotes.length),collisionPositions=st.players.map(q=>q.pos);let tile=at!==before?track.events[at]:null,effect=0;
  const preTileShield=!!p.meteorShield;
- if(tile==='boost'){effect=r.id==='witch'?4:2;if(r.id==='witch')notes.push(r.power+': +4 en total')}
- if(tile==='mud'){
-  effect=r.id==='ghost'?0:r.id==='dancer'?1:-2;
-  if(r.id==='ghost')notes.push(r.power+': parany ignorat');
-  if(r.id==='dancer')notes.push(r.power+': parany esquivat, +1');
-  if(r.id==='meteor'&&p.meteorShield){effect=0;p.meteorShield=false;notes.push('Escut còsmic: parany esquivat')}
- }
- if(tile==='ice'){effect=r.id==='penguin'?3:1;if(r.id==='penguin')notes.push(r.power+': +3 en total')}
- if(tile==='portal'){effect=r.id==='astro'?5:3;if(r.id==='astro')notes.push(r.power+': +5 en total')}
- if(tile==='surprise'){
-  effect=[-1,1,2,3][rand(rng,4)];
-  if(effect<0&&r.id==='ghost'){effect=0;notes.push(r.power+': sorpresa negativa ignorada')}
-  if(effect<0&&r.id==='meteor'&&p.meteorShield){effect=0;p.meteorShield=false;notes.push('Escut còsmic: sorpresa negativa esquivada')}
-  if(r.id==='detective'){effect+=2;notes.push(r.power+' +2')}
- }
  const tileNotesStart=notes.length;
+ effect=tileEffect(p,tile,rng,notes);
  if(tile){notes.push(eventInfo[tile].name+': '+(effect>0?'+':'')+effect);p.pos=Math.max(0,Math.min(track.length,at+effect))}
  const tileAt=p.pos,tilePositions=st.players.map(q=>q.pos),tileNotes=notes.slice(tileNotesStart);
  if(tile&&tileAt!==at)contactPowers(st,[seat],contactUsed,notes);
@@ -278,6 +284,46 @@ function queueWorldEvent(st,pending,rng){
  if(!changes.length)return false;
  v.stage='worldEvent';v.worldEvent={id:card.id,icon:card.icon,name:card.name,desc:card.desc,visual:card.visual,changes,allTied:front===rear};v.travel=0;v.rolling=false;v.at=Date.now();return true;
 }
+// Record actual moves, not passed squares. A later contact displacement can
+// change the resting square; resolve it after contact. The same runner/square
+// may activate only once in the entire current turn (including world/duel).
+function rememberLandings(pending,indices){
+ pending.chainCandidates=[...new Set([...(pending.chainCandidates||[]),...indices])];
+}
+function markTile(pending,seat,pos){
+ pending.chainSeen=[...new Set([...(pending.chainSeen||[]),seat+':'+pos])];
+}
+function queueChainTile(st,pending,nextStage){
+ const v=pending.view,o=pending.outcome,track=TRACKS[st.track],seen=new Set(pending.chainSeen||[]);
+ const ordered=(pending.chainCandidates||[]).slice().sort((a,b)=>(a-v.seat+st.players.length)%st.players.length-(b-v.seat+st.players.length)%st.players.length);
+ const target=ordered.find(i=>{
+  const q=st.players[i];return q&&q.pos>0&&q.pos<track.length&&!isFinished(st,i)&&!o.finish.includes(i)&&track.events[q.pos]&&!seen.has(i+':'+q.pos);
+ });
+ if(target===undefined){pending.chainCandidates=[];return false}
+ pending.chainCandidates=(pending.chainCandidates||[]).filter(i=>i!==target);
+ const pos=st.players[target].pos,tile=track.events[pos];pending.chainTile={target,pos,tile,nextStage};
+ v.stage='chainTile';v.tile=tile;v.tileTarget=target;v.tilePos=pos;v.podiumComplete=false;v.rolling=false;return true;
+}
+function applyChainTile(st,pending,rng,moveTo){
+ const v=pending.view,o=pending.outcome,t=pending.chainTile;
+ assert(t&&st.players[t.target].pos===t.pos,'Aquesta casella ja no està ocupada.');
+ const {target,pos,tile,nextStage}=t,q=o.players[target],notes=[];
+ markTile(pending,target,pos);const effect=tileEffect(q,tile,rng,notes),limit=TRACKS[st.track].length;
+ q.pos=Math.max(0,Math.min(limit,pos+effect));
+ const summary=st.players[target].name+' · '+eventInfo[tile].name+': '+(effect>0?'+':'')+effect;
+ notes.push(summary);o.last.notes.push(...notes);o.last.after=o.players[v.seat].pos;
+ st.players[target].meteorShield=!!q.meteorShield;
+ moveTo(o.players[v.seat].pos,o.players.map(p=>p.pos),notes);
+ log(o,summary);log(st,summary);scoreArrivals(o,v.seat);
+ if(tile==='surprise')v.giftResult={delta:q.pos-pos,effect,at:Date.now(),target};
+ else v.giftResult=null;
+ v.stage=nextStage;v.tile=null;v.tileTarget=null;v.tilePos=null;v.notes=notes.slice();v.podiumComplete=o.phase==='raceEnd';pending.chainTile=null;v.at=Date.now();
+ if(q.pos!==pos)queueExtraContacts(st,pending,[target],nextStage);
+ // A contact may itself create another special landing. Do not preview it
+ // until the current movement/contact has visibly resolved.
+ if(v.stage===nextStage)queueChainTile(st,pending,nextStage);
+}
+
 // Forced movement also creates contact. Preview it as a separate visible step.
 function queueExtraContacts(st,pending,landed,nextStage){
  const o=pending.outcome,v=pending.view,notes=[],used=new Set(o.last.contactUsed||[]);
@@ -297,7 +343,9 @@ function applyWorldEvent(st,pending){
  st.worldEvents.push(ev.id);o.worldEvents=st.worldEvents.slice();o.last.after=st.players[seat].pos;o.last.notes=[...o.last.notes,note];log(o,note);log(st,note);
  st.last={seat,first:o.last.first,die:o.last.die,before,after:st.players[seat].pos,notes:[note],at:Date.now()};
  v.stage='worldEventResult';v.notes=[note];v.worldResult={...ev,at:st.last.at};v.worldEvent=null;v.travel=Math.max(...ev.changes.map(x=>Math.abs(x.delta)));v.at=st.last.at;
+ rememberLandings(pending,ev.changes.map(x=>x.seat));
  queueExtraContacts(st,pending,ev.changes.map(x=>x.seat),'worldEventResult');
+ if(v.stage==='worldEventResult')queueChainTile(st,pending,'worldEventResult');
 }
 
 function stage(st,seat,rng=Math.random){
@@ -307,6 +355,7 @@ function stage(st,seat,rng=Math.random){
  const moveTo=(pos,positions,notes)=>{
    const before=p.pos,oldPositions=st.players.map(q=>q.pos);
    st.players.forEach((q,i)=>{if(i!==seat)q.pos=positions[i]});p.pos=pos;
+   rememberLandings(pending,st.players.map((q,i)=>q.pos!==oldPositions[i]?i:-1).filter(i=>i>=0));
    st.last={seat,first:t.first,die:t.die,before,after:pos,notes,at:Date.now()};
    v.travel=Math.max(...st.players.map((q,i)=>Math.abs(q.pos-oldPositions[i])));
  };
@@ -315,25 +364,27 @@ function stage(st,seat,rng=Math.random){
  if(v.stage==='move'){
    v.rolling=false;p.routeSpent=(o.players[seat].routeSpent||[]).slice();p.powerUsed=o.players[seat].powerUsed;p.meteorShield=t.preTileShield??!!p.meteorShield;p.turns=o.players[seat].turns;
    moveTo(t.landing,t.prePositions,t.preNotes);v.stage=t.collisionNotes.length?'collision':t.tile?'tile':'pass';
-   v.tile=v.stage==='tile'?t.tile:null;v.collision=v.stage==='collision'?t.collisionNotes.join(' · '):null;v.notes=t.preNotes.slice();v.distance=null;v.podiumComplete=v.stage==='pass'&&o.phase==='raceEnd';bump();return
+   v.tile=v.stage==='tile'?t.tile:null;v.collision=v.stage==='collision'?t.collisionNotes.join(' · '):null;v.notes=t.preNotes.slice();v.distance=null;v.podiumComplete=v.stage==='pass'&&o.phase==='raceEnd';bump();if(v.stage==='pass')queueChainTile(st,pending,'pass');return
  }
  if(v.stage==='collision'){
-   moveTo(t.collisionAt,t.collisionPositions,t.collisionNotes);v.stage=t.tile?'tile':'pass';v.tile=t.tile||null;v.notes=t.collisionNotes.slice();v.podiumComplete=v.stage==='pass'&&o.phase==='raceEnd';bump();return
+   moveTo(t.collisionAt,t.collisionPositions,t.collisionNotes);v.stage=t.tile?'tile':'pass';v.tile=t.tile||null;v.notes=t.collisionNotes.slice();v.podiumComplete=v.stage==='pass'&&o.phase==='raceEnd';bump();if(v.stage==='pass')queueChainTile(st,pending,'pass');return
  }
  if(v.stage==='tile'){
-   const giftBefore=p.pos;p.meteorShield=!!o.players[seat].meteorShield;
+   const giftBefore=p.pos;markTile(pending,seat,giftBefore);p.meteorShield=!!o.players[seat].meteorShield;
    moveTo(t.tileAt??t.after,t.tilePositions||o.players.map(q=>q.pos),t.tileNotes||t.notes.slice(t.preNotes.length+t.collisionNotes.length));
    if(t.tile==='surprise')v.giftResult={delta:p.pos-giftBefore,effect:t.effect,at:Date.now()};
-   v.stage=t.postNotes?.length?'postCollision':'pass';v.collision=t.postNotes?.join(' · ')||null;v.notes=st.last.notes.slice();v.tile=null;v.podiumComplete=v.stage==='pass'&&o.phase==='raceEnd';bump();return
+   v.stage=t.postNotes?.length?'postCollision':'pass';v.collision=t.postNotes?.join(' · ')||null;v.notes=st.last.notes.slice();v.tile=null;v.podiumComplete=v.stage==='pass'&&o.phase==='raceEnd';bump();if(v.stage==='pass')queueChainTile(st,pending,'pass');return
  }
  if(v.stage==='postCollision'){
-   moveTo(t.after,o.players.map(q=>q.pos),t.postNotes);v.stage='pass';v.notes=t.postNotes.slice();v.collision=null;v.podiumComplete=o.phase==='raceEnd';bump();return
+   moveTo(t.after,o.players.map(q=>q.pos),t.postNotes);v.stage='pass';v.notes=t.postNotes.slice();v.collision=null;v.podiumComplete=o.phase==='raceEnd';bump();queueChainTile(st,pending,'pass');return
  }
  if(v.stage==='extraCollision'){
-   const extra=pending.extraContact;moveTo(extra.positions[seat],extra.positions,extra.notes);v.stage=extra.nextStage;v.notes=extra.notes.slice();v.collision=null;v.podiumComplete=o.phase==='raceEnd';pending.extraContact=null;bump();return
+   const extra=pending.extraContact;moveTo(extra.positions[seat],extra.positions,extra.notes);v.stage=extra.nextStage;v.notes=extra.notes.slice();v.collision=null;v.podiumComplete=o.phase==='raceEnd';pending.extraContact=null;bump();queueChainTile(st,pending,v.stage);return
  }
+ if(v.stage==='chainTile'){applyChainTile(st,pending,rng,moveTo);return}
  if(v.stage==='worldEvent'){applyWorldEvent(st,pending);return}
  if(v.stage==='pass'||v.stage==='worldEventResult'){
+   if(queueChainTile(st,pending,v.stage))return;
    if(v.stage==='pass'&&queueWorldEvent(st,pending,rng))return;
    // Scores, podium and next turn are awarded only after the player finishes.
    const rev=st.rev;o.last.at=st.last?.at||o.last.at;Object.assign(st,o,{rev,pending:null,armed:false});return
@@ -380,7 +431,7 @@ function react(st,seat,decision){
  st.last={seat:who,first:o.last.first,die:o.last.die,before:who===seat?beforeQ:beforeA,after:st.players[who].pos,notes:[note],at:Date.now()};
  log(st,'⚔️ '+note);
  v.stage='pass';v.notes=[note];v.duelResult={...d,decision,note};v.duel=null;v.travel=Math.max(Math.abs(a.pos-beforeA),Math.abs(q.pos-beforeQ));v.at=Date.now();
- if(decision==='accept')queueExtraContacts(st,pending,[...(a.pos!==beforeA?[d.attacker]:[]),...(q.pos!==beforeQ?[seat]:[])],'pass');
+ if(decision==='accept'){const landed=[...(a.pos!==beforeA?[d.attacker]:[]),...(q.pos!==beforeQ?[seat]:[])];rememberLandings(pending,landed);queueExtraContacts(st,pending,landed,'pass');if(v.stage==='pass')queueChainTile(st,pending,'pass')}
 }
 function next(st){assert(st.phase==='raceEnd','La cursa encara no ha acabat.');if(st.race+1>=st.rounds){st.phase='gameOver';st.turn=-1;log(st,'Les quatre curses s’han acabat!');return}st.race++;st.track=st.race%TRACKS.length;st.phase='choose';st.last=null;st.pending=null;st.armed=false;st.raceTurns=0;st.worldEvents=[];st.players.forEach(p=>{p.choice=null;p.pos=0;p.racer=null;p.powerUsed=false;p.meteorShield=false;p.trickUsed=false;p.routeSpent=[];p.turns=0});st.finish=[];log(st,'Nova pista! Trieu un atleta que encara no hagi corregut.')}
 function act(st,actor,action,data={},rng=Math.random){const host=actor===-1;let seat=host?Number(data.seat):actor;

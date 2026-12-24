@@ -12,13 +12,13 @@ function fixture(id,{pos=6,track=0,others=[{pos:22,racer:'ghost'}],turns=0,prev=
 }
 function sequence(...dice){let i=0;return()=>{assert(i<dice.length,'Unexpected random draw');return dice[i++]}}
 const D=n=>(n-.5)/6, SUR=n=>[(.5/4),(1.5/4),(2.5/4),(3.5/4)][n];
-function play(g,d,{active=false,extra=[]}={}){
+function play(g,d,{active=false,extra=[],chainRand=0}={}){
  const old=g.players.map(p=>p.pos),seat=g.turn;
  E.act(g,seat,'roll',{power:active},sequence(D(d),...extra));
  assert.deepEqual(g.players.map(p=>p.pos),old,'Positions remain unchanged until staged actions');
  assert(!E.publicView(g,seat).pending.outcome,'Private result remains hidden');
  let loops=0;const stages=[];
- while(g.pending){stages.push(g.pending.view.stage);E.act(g,seat,'step');assert(++loops<10)}
+ while(g.pending){stages.push(g.pending.view.stage);E.act(g,seat,'step',{},()=>chainRand);assert(++loops<80)}
  return {g,stages,pos:g.players[seat].pos,notes:g.last.notes.join(' · ')};
 }
 function posCase(id,pos,d,expected,opts={},playOpts={},note){
@@ -41,7 +41,7 @@ const checks=[
  ['clock',()=>{posCase('clock',6,1,9,{turns:1},{},/Metronòmic/);posCase('clock',6,1,7,{turns:0})}],
  ['yeti',()=>{posCase('yeti',6,1,9,{others:[{pos:6}]},{},/Despertar/);posCase('yeti',6,1,7,{others:[{pos:5}]});posCase('yeti',0,1,1,{others:[{pos:0}]})}],
  ['pirate',()=>{const x=posCase('pirate',6,6,12,{others:[{pos:9},{pos:11}]},{},/Confeti/);assert.equal(x.g.players[1].pos,7);assert.equal(x.g.players[2].pos,11);const y=posCase('pirate',6,5,11,{others:[{pos:9}]});assert.equal(y.g.players[1].pos,9)}],
- ['astro',()=>{posCase('astro',15,3,23,{track:3},{},/Gravetat zero/);posCase('astro',15,2,17,{track:3})}],
+ ['astro',()=>{posCase('astro',15,3,22,{track:3},{chainRand:0},/Gravetat zero/);posCase('astro',15,2,17,{track:3})}],
  ['cat',()=>{posCase('cat',6,3,12,{}, {},/Tercera vida/);posCase('cat',6,2,8)}],
  ['ninja',()=>{posCase('ninja',6,3,11,{others:[{pos:7},{pos:8},{pos:9}]},{},/Pas silenciós \+2/);posCase('ninja',6,1,7,{others:[{pos:7}]})}],
  ['unicorn',()=>{posCase('unicorn',6,1,8,{}, {},/Purpurina/);posCase('unicorn',16,1,17)}],
@@ -54,7 +54,7 @@ const checks=[
   let x=posCase('fox',6,1,9,{others:[{pos:6}]},{},/Sortida en grup/);
   let y=posCase('fox',6,2,8,{others:[{pos:8}]},{},/Sortida en grup/); // 8+2=10, mud -2
   assert(y.stages.includes('collision'));posCase('fox',6,1,7,{others:[{pos:9}]});posCase('fox',0,1,1,{others:[{pos:0}]});
-  const g=fixture('ghost',{pos:6,others:[{pos:8,racer:'fox'}]});let z=play(g,2);assert.equal(g.players[1].pos,10);assert.match(z.notes,/R1.*Sortida en grup/);
+  const g=fixture('ghost',{pos:6,others:[{pos:8,racer:'fox'}]});let z=play(g,2);assert.equal(g.players[1].pos,8);assert.match(z.notes,/R1.*Sortida en grup/);
   const event=fixture('ghost',{pos:3,others:[{pos:7,racer:'fox'}]});play(event,2);assert.equal(event.players[1].pos,9);
  }],
  ['snail',()=>{posCase('snail',7,2,11,{}, {},/Cargol turbo/);posCase('snail',6,3,9)}],
@@ -77,7 +77,7 @@ const checks=[
  ['witch',()=>{posCase('witch',3,2,9,{}, {},/Encant turbo/);posCase('witch',6,1,7)}],
  ['skate',()=>{posCase('skate',6,3,11,{others:[{pos:8}]},{},/Esprint baixada/);posCase('skate',6,2,8,{others:[{pos:8}]})}],
  ['oracle',()=>{posCase('oracle',6,2,11,{others:[{pos:12}]},{},/Profecia/);posCase('oracle',6,2,8,{others:[{pos:11}]})}],
- ['jelly',()=>{let x=posCase('jelly',6,2,11,{others:[{pos:4},{pos:3}]},{active:true},/Festa disco/);assert.deepEqual(x.g.players.slice(1).map(p=>p.pos),[5,3]);posCase('jelly',6,1,7)}]
+ ['jelly',()=>{let x=posCase('jelly',6,2,11,{others:[{pos:4},{pos:3}]},{active:true},/Festa disco/);assert.deepEqual(x.g.players.slice(1).map(p=>p.pos),[7,3]);posCase('jelly',6,1,7)}]
 ];
 assert.equal(checks.length,38);
 assert.deepEqual(checks.map(([id])=>id).sort(),E.RACERS.map(r=>r.id).sort());
@@ -112,7 +112,7 @@ test('Contact after turbo, mud and gifts visibly resolves as a separate step for
 });
 test('Both contacted Fox and arriving Kangaroo fire, and no contact power repeats the same turn',()=>{
  const g=fixture('kangaroo',{pos:6,others:[{pos:8,racer:'fox'},{pos:10,racer:'ghost'}]});
- const result=play(g,2);assert.equal(g.players[1].pos,10);assert.equal(g.players[0].pos,8);
+ const result=play(g,2);assert.equal(g.players[1].pos,8);assert.equal(g.players[0].pos,8);
  assert.equal(result.notes.match(/Saltar obstacles/g).length,1);assert.equal(result.notes.match(/Sortida en grup/g).length,1);
 });
 test('Forced movement by rival powers can trigger Fox',()=>{

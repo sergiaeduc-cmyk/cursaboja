@@ -9,7 +9,7 @@ function fixture(track,{players=[11,22,4,22],prior=0,count=0,finished=[]}={}){
 }
 function prepare(g){
  const seat=g.turn;E.act(g,seat,'roll',{},()=>0);
- let count=0;while(g.pending.view.stage!=='pass'){E.act(g,seat,'step',{},()=>0);assert(++count<10)}
+ let count=0;while(g.pending.view.stage!=='pass'){E.act(g,seat,'step',{},()=>0);assert(++count<80)}
  return g;
 }
 function expected(g,card){
@@ -31,22 +31,22 @@ for(let track=0;track<E.TRACKS.length;track++){
   assert.deepEqual(g.pending.view.worldEvent.changes,changes);assert.deepEqual(g.players.map(p=>p.pos),original);
   assert.equal(E.publicView(g,1).pending.worldEvent.id,card.id);assert(!E.publicView(g,1).pending.outcome);
   assert.throws(()=>E.act(g,1,'step'));assert.throws(()=>E.act(g,0,'roll'));assert.throws(()=>E.act(g,0,'challenge',{kind:'push',target:1}));
-  E.act(g,0,'step');assert.equal(g.pending.view.stage,'worldEventResult');
+  E.act(g,0,'step');assert(['worldEventResult','chainTile','extraCollision'].includes(g.pending.view.stage));
   for(const x of changes)assert.equal(g.players[x.seat].pos,x.to);
   assert.deepEqual(g.players.map(p=>p.score),scores);assert.deepEqual(g.worldEvents,[card.id]);assert.equal(g.raceTurns,8);
   assert.equal(g.turn,0);assert(g.log[0].includes(card.name));assert.equal(g.pending.view.worldResult.id,card.id);
-  assert.throws(()=>E.act(g,1,'step'));E.act(g,0,'step');assert.equal(g.pending,null);
+  assert.throws(()=>E.act(g,1,'step'));let loops=0;while(g.pending){E.act(g,0,'step',{},()=>0);assert(++loops<80)}assert.equal(g.pending,null);
   assert.equal(g.turn,1);assert.deepEqual(g.worldEvents,[card.id]);assert.equal(g.raceTurns,8);
  });
  }
 }
 test('Intervals of 2 and 4 completed turns per player, unique cards, no third event',()=>{
  let g=fixture(0,{prior:6});prepare(g);E.act(g,0,'step',{},()=>0);assert.equal(g.pending,null);assert.equal(g.raceTurns,7);assert.equal(g.worldEvents.length,0);
- g.turn=0;g.raceTurns=7;prepare(g);E.act(g,0,'step',{},()=>0);assert.equal(g.pending.view.worldEvent.id,'tornado');E.act(g,0,'step');E.act(g,0,'step');assert.equal(g.worldEvents.length,1);
- g.turn=0;g.raceTurns=15;prepare(g);E.act(g,0,'step',{},()=>0);assert.equal(g.pending.view.worldEvent.id,'tide');E.act(g,0,'step');E.act(g,0,'step');
+ g.turn=0;g.raceTurns=7;prepare(g);E.act(g,0,'step',{},()=>0);assert.equal(g.pending.view.worldEvent.id,'tornado');while(g.pending)E.act(g,0,'step',{},()=>0);assert.equal(g.worldEvents.length,1);
+ g.turn=0;g.raceTurns=15;prepare(g);E.act(g,0,'step',{},()=>0);assert.equal(g.pending.view.worldEvent.id,'tide');while(g.pending)E.act(g,0,'step',{},()=>0);
  g.turn=0;g.raceTurns=40;prepare(g);E.act(g,0,'step',{},()=>0);assert.equal(g.pending,null);assert.deepEqual(g.worldEvents,['tornado','tide']);
 });
-test('Finishers protected, environmental acceleration capped before finish, no effects chained',()=>{
+test('Finishers protected, direct environmental acceleration capped before finish',()=>{
  const g=fixture(0,{players:[27,31,31,30],prior:7,finished:[1,2]});prepare(g);
  // active landed 28; the leading active opponent 30 and trailing current 28
  E.act(g,0,'step',{},()=>.99);assert.equal(g.pending.view.stage,'worldEvent');
@@ -74,7 +74,7 @@ test('Real HTTP: identical environmental preview, spectator denied, result synch
  let bv=await call({op:'state',code,token:b.token}),tv=await call({op:'state',code,token:h.token});
  assert.deepEqual(av.state.pending.worldEvent,bv.state.pending.worldEvent);assert.deepEqual(av.state.pending,tv.state.pending);
  await call({op:'action',code,token:b.token,rev:bv.state.rev,action:'step',data:{}},400);
- const pre=av.state.rev;av=await act(a.token,pre);assert.equal(av.state.pending.stage,'worldEventResult');
+ const pre=av.state.rev;av=await act(a.token,pre);let loops=0;while(av.state.pending.stage!=='worldEventResult'){av=await act(a.token,av.state.rev);assert(++loops<80)}
  tv=await call({op:'state',code,token:h.token});assert.deepEqual(tv.state.players.map(p=>p.pos),av.state.players.map(p=>p.pos));assert.equal(tv.state.pending.worldResult.id,av.state.pending.worldResult.id);
  const stale=await act(a.token,pre);assert(stale.stale);assert.equal(stale.state.rev,av.state.rev);
  av=await act(a.token,av.state.rev);assert.equal(av.state.turn,1);assert.equal(av.state.pending,null);await call({op:'close',code,token:h.token});
@@ -87,6 +87,6 @@ test('Actual local app entry script: preview, explicit apply, visible result, th
  async function click(action,data={}){await events.click({target:{closest:()=>({dataset:{action,...data},disabled:false})},preventDefault(){}})}
  const g=fixture(1,{players:[10,24],prior:3});prepare(g);E.act(g,0,'step',{},()=>0);storage.set('cursa-boja-local-v1',JSON.stringify(g));
  await click('resumeLocal');assert(app.innerHTML.includes('ESDEVENIMENT IMPREVIST'));assert(app.innerHTML.includes('Un drac a la pista'));assert(app.innerHTML.includes('hazard-creature'));assert(app.innerHTML.includes('Resol l’esdeveniment'));
- await click('step',{seat:0});assert(app.innerHTML.includes('ESDEVENIMENT RESOLT'));assert(app.innerHTML.includes('Continua la cursa'));
+ await click('step',{seat:0});let loops=0;while(JSON.parse(storage.get('cursa-boja-local-v1')).pending.view.stage!=='worldEventResult'){await click('step',{seat:0});assert(++loops<80)}assert(app.innerHTML.includes('ESDEVENIMENT RESOLT'));assert(app.innerHTML.includes('Continua la cursa'));
  await click('step',{seat:0});assert.equal(JSON.parse(storage.get('cursa-boja-local-v1')).turn,1);
 });
