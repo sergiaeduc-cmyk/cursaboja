@@ -14,9 +14,9 @@ const entries=[
  ['turtle','Tortugueta Turbo','🐢','#7cce87','Sense presses','Mai avança menys de 3 caselles amb el dau.'],
  ['storm','Llampa','⚡','#f6d766','Descàrrega','Amb un 6, avança 3 caselles extra.'],
  ['ghost','Boo de Sucre','👻','#b7a4ff','Intangible','Els paranys i les sorpreses negatives no li afecten.'],
- ['kangaroo','Saltiró','🦘','#dc9a60','Saltar obstacles','Si cau en una casella amb un altre corredor, salta 2 caselles.'],
+ ['kangaroo','Saltiró','🦘','#dc9a60','Saltar obstacles','Si aterra amb un altre corredor, salta 2 caselles (un cop per torn).'],
  ['magnet','Imant-Man','🧲','#fa666e','Atracció','Si hi ha un rival 1–3 caselles al davant, avança 2 més.'],
- ['slime','Bava','🟢','#9be85a','Empenta enganxosa','Si aterra amb algun rival, el primer retrocedeix una casella.'],
+ ['slime','Bava','🟢','#9be85a','Empenta enganxosa','Si aterra amb algun rival, el primer retrocedeix una casella (un cop per torn).'],
  ['penguin','Pingu Gelat','🐧','#64caff','Mestre del gel','Les caselles de gel donen 3 caselles extra en lloc d’1.'],
  ['cheetah','Fletxa','🐆','#f1b64c','Ritme imparell','Amb un nombre imparell al dau, avança 1 més.'],
  ['clock','Cronobot','🤖','#a7bddd','Metronòmic','Cada segon torn propi, avança 2 caselles extra.'],
@@ -67,6 +67,39 @@ function choose(st,seat,id,rng){assert(st.phase==='choose','Ara no es tria atlet
 function isFinished(st,seat){return st.finish.includes(seat)}
 function nearest(st,seat,dir){let p=st.players[seat],best=-1,bestDist=Infinity;st.players.forEach((q,i)=>{if(i===seat||isFinished(st,i))return;let dist=(q.pos-p.pos)*dir;if(dist>0&&dist<bestDist){best=i;bestDist=dist}});return best}
 function podiumNeeded(st){return Math.min(3,st.players.length)}
+// A contact is a real landing, not merely passing over a tile. Each contact
+// power can fire once per turn, including landings caused by other powers.
+function contactPowers(st,landed,used,notes){
+ const limit=TRACKS[st.track].length,players=st.players;
+ const eligible=i=>!isFinished(st,i)&&players[i].pos>0&&players[i].pos<limit;
+ const queue=[...new Set(landed)];
+ while(queue.length){
+  const i=queue.shift(),p=players[i];if(!eligible(i))continue;
+  const rivals=players.map((q,j)=>j).filter(j=>j!==i&&eligible(j)&&players[j].pos===p.pos);
+  if(!rivals.length)continue;
+  // Snapshot the shared square first: a shove must not erase the fact that
+  // a Fox was contacted. Resolve the arriving athlete, then each Fox.
+  if(!used.has(i)&&['kangaroo','slime'].includes(p.racer)){
+   used.add(i);
+   if(p.racer==='kangaroo'){p.pos=Math.min(limit,p.pos+2);notes.push(p.name+' · '+BY.kangaroo.power+' +2');queue.push(i)}
+   else{const j=rivals[0],q=players[j];q.pos=Math.max(0,q.pos-1);notes.push(p.name+' · '+q.name+' rellisca −1');queue.push(j)}
+  }
+  for(const j of [i,...rivals]){
+   const q=players[j];if(q.racer!=='fox'||used.has(j))continue;
+   used.add(j);q.pos=Math.min(limit,q.pos+2);notes.push(q.name+' · '+BY.fox.power+' +2');queue.push(j);
+  }
+ }
+}
+function scoreArrivals(st,seat){
+ const limit=TRACKS[st.track].length;
+ const finishers=[seat,...st.players.map((_,i)=>i).filter(i=>i!==seat)].filter(i=>!isFinished(st,i)&&st.players[i].pos>=limit);
+ for(const i of finishers){if(st.finish.length>=podiumNeeded(st))break;const q=st.players[i];st.finish.push(i);const rank=st.finish.length,pts=[6,4,2][rank-1]||0;q.score+=pts;log(st,'🏁 '+q.name+' arriba en '+rank+'.a posició! +'+pts+' punts.')}
+ if(st.finish.length>=podiumNeeded(st)){
+  if(st.phase!=='raceEnd')st.history.push({track:st.track,finish:st.finish.slice(),scores:st.players.map(q=>q.score),race:st.race});
+  st.phase='raceEnd';st.turn=-1;return;
+ }
+ let nxt=seat;do{nxt=(nxt+1)%st.players.length}while(isFinished(st,nxt));st.turn=nxt;
+}
 function roll(st,seat,usePower,rng,route=null){
  assert(st.phase==='race'&&st.turn===seat&&!isFinished(st,seat),'No és el teu torn de cursa.');
  const p=st.players[seat],r=BY[p.racer],track=TRACKS[st.track];assert(r,'Atleta no vàlid.');
@@ -105,20 +138,10 @@ function roll(st,seat,usePower,rng,route=null){
  }
  if(route){p.routeSpent=[...new Set([...(p.routeSpent||[]),route.pos])];move=Math.max(0,move+route.effect);notes.push(route.name+': '+(route.effect>=0?'+':'')+route.effect)}
  let at=Math.min(track.length,before+move);const landing=at,preNotes=notes.slice(),prePositions=st.players.map(q=>q.pos);
- if(r.id==='kangaroo'&&at<track.length&&others.some(q=>q.pos===at)){at=Math.min(track.length,at+2);notes.push('Saltar obstacles +2')}
- if(r.id==='slime'&&at<track.length){let other=others.find(q=>q.pos===at);if(other){st.players[other.i].pos=Math.max(0,st.players[other.i].pos-1);notes.push(st.players[other.i].name+' rellisca −1')}}
- const foxReacted=new Set(foxUsed?[seat]:[]);
- const sharingFoxes=()=>{
-  if(at<=0||at>=track.length)return;
-  // Check contact with actual landing, never the common starting box; do not chain.
-  if(r.id==='fox'&&!foxReacted.has(seat)&&others.some(q=>st.players[q.i].pos===at)){
-   foxReacted.add(seat);at=Math.min(track.length,at+2);notes.push(r.power+' +2');return
-  }
-  for(const other of others){const q=st.players[other.i];if(q.racer==='fox'&&q.pos===at&&!foxReacted.has(other.i)){
-   foxReacted.add(other.i);q.pos=Math.min(track.length,q.pos+2);notes.push(q.name+' · '+BY.fox.power+' +2')
-  }}
- };
- sharingFoxes();
+ const contactUsed=new Set(foxUsed?[seat]:[]);
+ p.pos=at;
+ contactPowers(st,[seat,...others.filter(q=>q.pos!==st.players[q.i].pos).map(q=>q.i)],contactUsed,notes);
+ at=p.pos;
  const collisionAt=at,collisionNotes=notes.slice(preNotes.length),collisionPositions=st.players.map(q=>q.pos);let tile=track.events[at],effect=0;
  const preTileShield=!!p.meteorShield;
  if(tile==='boost'){effect=r.id==='witch'?4:2;if(r.id==='witch')notes.push(r.power+': +4 en total')}
@@ -136,14 +159,16 @@ function roll(st,seat,usePower,rng,route=null){
   if(effect<0&&r.id==='meteor'&&p.meteorShield){effect=0;p.meteorShield=false;notes.push('Escut còsmic: sorpresa negativa esquivada')}
   if(r.id==='detective'){effect+=2;notes.push(r.power+' +2')}
  }
- if(tile){notes.push(eventInfo[tile].name+': '+(effect>0?'+':'')+effect);at=Math.max(0,Math.min(track.length,at+effect));sharingFoxes()}
- p.pos=at;
- st.last={seat,first,die:d,before,after:at,notes,landing,preNotes,prePositions,collisionAt,collisionNotes,collisionPositions,tile:tile||null,effect,preTileShield,at:Date.now()};
+ const tileNotesStart=notes.length;
+ if(tile){notes.push(eventInfo[tile].name+': '+(effect>0?'+':'')+effect);p.pos=Math.max(0,Math.min(track.length,at+effect))}
+ const tileAt=p.pos,tilePositions=st.players.map(q=>q.pos),tileNotes=notes.slice(tileNotesStart);
+ if(tile&&tileAt!==at)contactPowers(st,[seat],contactUsed,notes);
+ at=p.pos;
+ const postNotes=notes.slice(tileNotesStart+tileNotes.length);
+ st.last={seat,first,die:d,before,after:at,notes,landing,preNotes,prePositions,collisionAt,collisionNotes,collisionPositions,tile:tile||null,effect,preTileShield,tileAt,tilePositions,tileNotes,postNotes,contactUsed:[...contactUsed],at:Date.now()};
  log(st,p.name+' · '+r.name+' · 🎲 '+d+' · '+(at-before>=0?'+':'')+(at-before)+' caselles'+(notes.length?' · '+notes.join(' · '):''));
- const finishers=[seat,...others.map(q=>q.i)].filter(i=>!isFinished(st,i)&&st.players[i].pos>=track.length);
- for(const i of finishers){if(st.finish.length>=podiumNeeded(st))break;const q=st.players[i];st.finish.push(i);const rank=st.finish.length,pts=[6,4,2][rank-1]||0;q.score+=pts;log(st,'🏁 '+q.name+' arriba en '+rank+'.a posició! +'+pts+' punts.')}
- if(st.finish.length>=podiumNeeded(st)){st.history.push({track:st.track,finish:st.finish.slice(),scores:st.players.map(q=>q.score),race:st.race});st.phase='raceEnd';st.turn=-1;return}
- let nxt=seat;do{nxt=(nxt+1)%st.players.length}while(isFinished(st,nxt));st.turn=nxt
+ scoreArrivals(st,seat);
+
 }
 
 // A physical-board-style turn: resolve the same rules in stages and keep the
@@ -253,6 +278,16 @@ function queueWorldEvent(st,pending,rng){
  if(!changes.length)return false;
  v.stage='worldEvent';v.worldEvent={id:card.id,icon:card.icon,name:card.name,desc:card.desc,visual:card.visual,changes,allTied:front===rear};v.travel=0;v.rolling=false;v.at=Date.now();return true;
 }
+// Forced movement also creates contact. Preview it as a separate visible step.
+function queueExtraContacts(st,pending,landed,nextStage){
+ const o=pending.outcome,v=pending.view,notes=[],used=new Set(o.last.contactUsed||[]);
+ const projected=JSON.parse(JSON.stringify(o));contactPowers(projected,landed,used,notes);
+ if(!notes.length)return;
+ o.last.contactUsed=[...used];o.last.notes.push(...notes);o.players.forEach((q,i)=>q.pos=projected.players[i].pos);o.last.after=o.players[v.seat].pos;
+ scoreArrivals(o,v.seat);
+ pending.extraContact={positions:o.players.map(q=>q.pos),notes,nextStage};
+ v.stage='extraCollision';v.collision=notes.join(' · ');v.podiumComplete=false;v.at=Date.now();
+}
 function applyWorldEvent(st,pending){
  const v=pending.view,o=pending.outcome,ev=v.worldEvent;
  assert(ev&&v.stage==='worldEvent'&&!st.worldEvents.includes(ev.id),'Aquest esdeveniment ja està resolt.');
@@ -262,6 +297,7 @@ function applyWorldEvent(st,pending){
  st.worldEvents.push(ev.id);o.worldEvents=st.worldEvents.slice();o.last.after=st.players[seat].pos;o.last.notes=[...o.last.notes,note];log(o,note);log(st,note);
  st.last={seat,first:o.last.first,die:o.last.die,before,after:st.players[seat].pos,notes:[note],at:Date.now()};
  v.stage='worldEventResult';v.notes=[note];v.worldResult={...ev,at:st.last.at};v.worldEvent=null;v.travel=Math.max(...ev.changes.map(x=>Math.abs(x.delta)));v.at=st.last.at;
+ queueExtraContacts(st,pending,ev.changes.map(x=>x.seat),'worldEventResult');
 }
 
 function stage(st,seat,rng=Math.random){
@@ -285,7 +321,16 @@ function stage(st,seat,rng=Math.random){
    moveTo(t.collisionAt,t.collisionPositions,t.collisionNotes);v.stage=t.tile?'tile':'pass';v.tile=t.tile||null;v.notes=t.collisionNotes.slice();v.podiumComplete=v.stage==='pass'&&o.phase==='raceEnd';bump();return
  }
  if(v.stage==='tile'){
-   const giftBefore=p.pos;p.meteorShield=!!o.players[seat].meteorShield;moveTo(t.after,o.players.map(q=>q.pos),t.notes.slice(t.preNotes.length+t.collisionNotes.length));if(t.tile==='surprise')v.giftResult={delta:t.after-giftBefore,effect:t.effect,at:Date.now()};v.stage='pass';v.notes=st.last.notes.slice();v.tile=null;v.podiumComplete=o.phase==='raceEnd';bump();return
+   const giftBefore=p.pos;p.meteorShield=!!o.players[seat].meteorShield;
+   moveTo(t.tileAt??t.after,t.tilePositions||o.players.map(q=>q.pos),t.tileNotes||t.notes.slice(t.preNotes.length+t.collisionNotes.length));
+   if(t.tile==='surprise')v.giftResult={delta:p.pos-giftBefore,effect:t.effect,at:Date.now()};
+   v.stage=t.postNotes?.length?'postCollision':'pass';v.collision=t.postNotes?.join(' · ')||null;v.notes=st.last.notes.slice();v.tile=null;v.podiumComplete=v.stage==='pass'&&o.phase==='raceEnd';bump();return
+ }
+ if(v.stage==='postCollision'){
+   moveTo(t.after,o.players.map(q=>q.pos),t.postNotes);v.stage='pass';v.notes=t.postNotes.slice();v.collision=null;v.podiumComplete=o.phase==='raceEnd';bump();return
+ }
+ if(v.stage==='extraCollision'){
+   const extra=pending.extraContact;moveTo(extra.positions[seat],extra.positions,extra.notes);v.stage=extra.nextStage;v.notes=extra.notes.slice();v.collision=null;v.podiumComplete=o.phase==='raceEnd';pending.extraContact=null;bump();return
  }
  if(v.stage==='worldEvent'){applyWorldEvent(st,pending);return}
  if(v.stage==='pass'||v.stage==='worldEventResult'){
@@ -307,8 +352,8 @@ function rivalOptions(st,seat){
  return st.players.flatMap((q,i)=>{
   if(i===seat||isFinished(st,i)||q.pos>=len)return [];
   const d=q.pos-p.pos,list=[];
-  if(q.pos>0&&Math.abs(d)<=2)list.push({kind:'push',target:i,delta:Math.min(2,q.pos)});
-  if(d>0&&d<=3)list.push({kind:'swap',target:i,delta:d});
+  if(q.pos>0&&Math.abs(d)<=1)list.push({kind:'push',target:i,delta:Math.min(2,q.pos)});
+  if(d===1)list.push({kind:'swap',target:i,delta:d});
   return list;
  })
 }
@@ -335,6 +380,7 @@ function react(st,seat,decision){
  st.last={seat:who,first:o.last.first,die:o.last.die,before:who===seat?beforeQ:beforeA,after:st.players[who].pos,notes:[note],at:Date.now()};
  log(st,'⚔️ '+note);
  v.stage='pass';v.notes=[note];v.duelResult={...d,decision,note};v.duel=null;v.travel=Math.max(Math.abs(a.pos-beforeA),Math.abs(q.pos-beforeQ));v.at=Date.now();
+ if(decision==='accept')queueExtraContacts(st,pending,[...(a.pos!==beforeA?[d.attacker]:[]),...(q.pos!==beforeQ?[seat]:[])],'pass');
 }
 function next(st){assert(st.phase==='raceEnd','La cursa encara no ha acabat.');if(st.race+1>=st.rounds){st.phase='gameOver';st.turn=-1;log(st,'Les quatre curses s’han acabat!');return}st.race++;st.track=st.race%TRACKS.length;st.phase='choose';st.last=null;st.pending=null;st.armed=false;st.raceTurns=0;st.worldEvents=[];st.players.forEach(p=>{p.choice=null;p.pos=0;p.racer=null;p.powerUsed=false;p.meteorShield=false;p.trickUsed=false;p.routeSpent=[];p.turns=0});st.finish=[];log(st,'Nova pista! Trieu un atleta que encara no hagi corregut.')}
 function act(st,actor,action,data={},rng=Math.random){const host=actor===-1;let seat=host?Number(data.seat):actor;

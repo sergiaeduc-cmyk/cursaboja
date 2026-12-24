@@ -97,3 +97,43 @@ test('Active power cannot be reused, and shield resets when next race begins',()
  for(const r of E.RACERS.filter(r=>r.active)){const g=fixture(r.id,{pos:6});play(g,2,{active:true});g.turn=0;assert.throws(()=>E.act(g,0,'roll',{power:true},()=>0));}
  const g=fixture('meteor');g.players[0].meteorShield=true;g.phase='raceEnd';E.act(g,-1,'next');assert(!g.players[0].meteorShield);
 });
+test('Contact after turbo, mud and gifts visibly resolves as a separate step for each landing power',()=>{
+ for(const id of ['fox','kangaroo','slime']){
+  for(const [pos,d,landing,tileAt,extra] of [[3,2,5,7,[]],[7,3,10,8,[]],[17,3,20,23,[SUR(3)]]]){
+   const g=fixture(id,{pos,others:[{pos:tileAt}]});E.act(g,0,'roll',{},sequence(D(d),...extra));
+   E.act(g,0,'step');assert.equal(g.players[0].pos,landing);assert.equal(g.pending.view.stage,'tile');
+   E.act(g,0,'step');assert.equal(g.players[0].pos,tileAt);assert.equal(g.pending.view.stage,'postCollision');
+   assert.match(g.pending.view.collision,id==='fox'?/Sortida en grup/:id==='kangaroo'?/Saltar obstacles/:/rellisca/);
+   E.act(g,0,'step');assert.equal(g.pending.view.stage,'pass');
+   assert.equal(g.players[0].pos,tileAt+(id==='slime'?0:2));assert.equal(g.players[1].pos,tileAt-(id==='slime'?1:0));
+   E.act(g,0,'step');assert(!g.pending);
+  }
+ }
+});
+test('Both contacted Fox and arriving Kangaroo fire, and no contact power repeats the same turn',()=>{
+ const g=fixture('kangaroo',{pos:6,others:[{pos:8,racer:'fox'},{pos:10,racer:'ghost'}]});
+ const result=play(g,2);assert.equal(g.players[1].pos,10);assert.equal(g.players[0].pos,8);
+ assert.equal(result.notes.match(/Saltar obstacles/g).length,1);assert.equal(result.notes.match(/Sortida en grup/g).length,1);
+});
+test('Forced movement by rival powers can trigger Fox',()=>{
+ const m=fixture('mummy',{pos:6,others:[{pos:7,racer:'fox'},{pos:6,racer:'ghost'}]});
+ // Mummy vacates 6 on its movement; stationary third rival preserves contact.
+ play(m,1);assert.equal(m.players[1].pos,8);assert.match(m.last.notes.join(' '),/Sortida en grup/);
+});
+test('Picardia push onto a Fox visibly triggers its power and preserves once-per-turn',()=>{
+ const g=fixture('ghost',{pos:6,others:[{pos:8,racer:'ghost'},{pos:6,racer:'fox'}]});
+ E.act(g,0,'roll',{},sequence(D(1)));E.act(g,0,'step');
+ assert.equal(g.pending.view.stage,'pass');E.act(g,0,'challenge',{kind:'push',target:1});E.act(g,1,'react',{decision:'accept'});
+ assert.equal(g.players[1].pos,6);assert.equal(g.pending.view.stage,'extraCollision');
+ E.act(g,0,'step');assert.equal(g.players[2].pos,8);assert.equal(g.pending.view.stage,'pass');
+ E.act(g,0,'step');assert(!g.pending);
+});
+test('Weather landing on a Fox visibly triggers its power',()=>{
+ const g=fixture('ghost',{pos:4,others:[{pos:9,racer:'fox'},{pos:11,racer:'ghost'}]});g.raceTurns=5;
+ // ghost lands on turbo 5 and moves to 7; tide advances trailing ghost to 9.
+ E.act(g,0,'roll',{},sequence(D(1)));while(g.pending.view.stage!=='pass')E.act(g,0,'step');
+ E.act(g,0,'step',{},()=>.99);assert.equal(g.pending.view.stage,'worldEvent');
+ E.act(g,0,'step');assert.equal(g.pending.view.stage,'extraCollision');assert.equal(g.players[1].pos,9);
+ E.act(g,0,'step');assert.equal(g.players[1].pos,11);assert.equal(g.pending.view.stage,'worldEventResult');
+ E.act(g,0,'step');assert.equal(g.players[1].pos,11);assert(!g.pending);
+});

@@ -67,13 +67,16 @@ test('local UI via actual application entry script: lobby, selection, races, res
  const events={},storage=new Map(),inputs={},app={innerHTML:'',className:'',querySelectorAll:()=>[],addEventListener:(k,fn)=>events[k]=fn};
  const ctx=vm.createContext({document:{querySelector:s=>s==='#app'?app:inputs[s]||null,title:''},location:{protocol:'file:',search:'',origin:'null'},URLSearchParams,localStorage:{getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)},console,setTimeout,clearTimeout,window:{matchMedia:()=>({matches:true})},globalThis:null,Math,Date});ctx.globalThis=ctx;ctx.window=ctx;ctx.matchMedia=()=>({matches:true});
  vm.runInContext(fs.readFileSync(__dirname+'/game.js','utf8'),ctx);vm.runInContext(fs.readFileSync(__dirname+'/art.js','utf8'),ctx);vm.runInContext(fs.readFileSync(__dirname+'/app.js','utf8'),ctx);
+ const hops=ctx.CursaBojaMotion.hopFrames([{x:0,y:0},{x:80,y:0},{x:80,y:60},{x:0,y:60}],24);
+ assert.equal(hops.length,10);assert.equal(hops[0].offset,0);assert.equal(hops.at(-1).offset,1);assert(hops[1].transform.includes('-24px'));assert(hops[3].transform.includes('80px,0px'));assert(hops[6].transform.includes('80px,60px'));assert(hops[9].transform.includes('0px,60px'));assert(hops.every((k,i)=>i===0||k.offset>hops[i-1].offset));
+ const css=fs.readFileSync(__dirname+'/style.css','utf8');assert(css.includes('.token-flight-layer')&&css.includes('z-index:200'));
  async function click(action,data={}){await events.click({target:{closest:()=>({dataset:{action,...data},disabled:false})},preventDefault(){}})}
  assert(app.innerHTML.includes('CURSA'));assert(app.innerHTML.includes('racer-art'));await click('local');inputs['#playerName']={value:'Test A'};await click('add');inputs['#playerName'].value='Test B';await click('add');assert(app.innerHTML.includes('Test B'));await click('startQuick');
  let game=()=>JSON.parse(storage.get('cursa-boja-local-v1'));for(let race=0;race<4;race++){assert(app.innerHTML.includes('Qui s’atreveix'));for(let i=0;i<2;i++){let p=game().players[i];await click('choose',{seat:i,id:p.team.find(id=>!p.used.includes(id))})}assert(app.innerHTML.includes('board-shell'));assert(app.innerHTML.includes('world-art'));assert(app.innerHTML.includes('event-art'));assert(app.innerHTML.includes('dice-art'));assert.equal((app.innerHTML.match(/data-pos=/g)||[]).length,32);let loops=0;while(game().phase==='race'){await click('roll',{seat:game().turn});let steps=0;while(game().pending){if(game().pending.view.stage==='route'){assert(app.innerHTML.includes('BIFURCACIÓ'));await click('route',{seat:game().turn,path:'safe'})}else await click('step',{seat:game().turn});assert(++steps<14)}assert(++loops<500)}assert(app.innerHTML.includes('Podi de'));await click('next')}
  assert(app.innerHTML.includes('Classificació general'));assert.equal(game().phase,'gameOver');await click('restart');assert.equal(game().phase,'lobby');
  storage.set('cursa-boja-local-v1',JSON.stringify(duelFixture()));await click('resumeLocal');assert(app.innerHTML.includes('Intercanvia'));assert(app.innerHTML.includes('Empenta'));
  await click('challenge',{seat:0,target:1,kind:'swap'});assert(app.innerHTML.includes('DUEL DE PICARDIA'));assert(app.innerHTML.includes('Bloqueja i gasta'));
- await click('react',{seat:1,decision:'accept'});assert(app.innerHTML.includes('PICARDIA RESOLTA'));assert.equal(game().players[0].pos,9);await click('step',{seat:0});assert.equal(game().turn,1);
+ await click('react',{seat:1,decision:'accept'});assert(app.innerHTML.includes('PICARDIA RESOLTA'));assert.equal(game().players[0].pos,8);await click('step',{seat:0});assert.equal(game().turn,1);
  const gift=routeFixture(0,'robot',19);let ds=[0,.9];E.act(gift,0,'roll',{},()=>ds.shift());E.act(gift,0,'step');storage.set('cursa-boja-local-v1',JSON.stringify(gift));await click('resumeLocal');assert(app.innerHTML.includes('Un regal misteriós!'));assert(app.innerHTML.includes('Obre el regal!'));await click('step',{seat:0});assert(app.innerHTML.includes('Avança 3 caselles'));assert(app.innerHTML.includes('gift-stage opened'));
  const fork=routeFixture();E.act(fork,0,'roll',{},()=>0);storage.set('cursa-boja-local-v1',JSON.stringify(fork));await click('resumeLocal');assert(app.innerHTML.includes('BIFURCACIÓ'));assert(app.innerHTML.includes('Trampolí tropical'));await click('route',{seat:0,path:'safe'});assert(app.innerHTML.includes('Camí segur'));assert(app.innerHTML.includes('move-target'));
  const pg=routeFixture(0,'bounce',6);pg.diceMode='physical';storage.set('cursa-boja-local-v1',JSON.stringify(pg));await click('resumeLocal');assert(app.innerHTML.includes('Tira el dau físic'));assert(app.innerHTML.includes('He tret 2'));await click('roll',{seat:0,value:1});assert(app.innerHTML.includes('Segona tirada de Boti'));await click('rerollPhysical',{seat:0,value:4});assert(app.innerHTML.includes('BIFURCACIÓ'));await click('route',{seat:0,path:'risk'});assert(app.innerHTML.includes('Tireu el dau de la drecera'));assert(app.innerHTML.includes('He tret 6'));await click('riskRoll',{seat:0,value:6});assert(app.innerHTML.includes('Dau de la drecera: 6'));assert(app.innerHTML.includes('cube-viewport'));assert(game().pending.view.distance===8);
@@ -109,18 +112,18 @@ test('Boti reroll and surprise are revealed separately, collision waits for huma
 
 function duelFixture(){
  const g=E.newGame();E.addPlayer(g,'A');E.addPlayer(g,'B');E.addPlayer(g,'C');g.phase='race';g.turn=0;
- Object.assign(g.players[0],{racer:'ghost',pos:6});Object.assign(g.players[1],{racer:'detective',pos:9});Object.assign(g.players[2],{racer:'cat',pos:20});
+ Object.assign(g.players[0],{racer:'ghost',pos:6});Object.assign(g.players[1],{racer:'detective',pos:8});Object.assign(g.players[2],{racer:'cat',pos:20});
  E.act(g,0,'roll',{},()=>0);if(g.pending.view.stage==='route')E.act(g,0,'route',{path:'safe'});E.act(g,0,'step');assert.equal(g.players[0].pos,7);assert.equal(g.pending.view.stage,'pass');return g;
 }
 test('picardia: close-target swap, accepted push, block, once per race, no travel before reaction',()=>{
  let g=duelFixture(),opts=E.rivalOptions(g,0);assert.deepEqual(opts.map(x=>[x.kind,x.target]),[['push',1],['swap',1]]);
  assert.throws(()=>E.act(g,0,'challenge',{kind:'push',target:2}));assert.throws(()=>E.act(g,1,'challenge',{kind:'swap',target:0}));
- E.act(g,0,'challenge',{kind:'swap',target:1});assert.equal(g.pending.view.stage,'duel');assert.deepEqual(g.players.map(p=>p.pos),[7,9,20]);assert(g.players[0].trickUsed);assert(!g.players[1].trickUsed);
+ E.act(g,0,'challenge',{kind:'swap',target:1});assert.equal(g.pending.view.stage,'duel');assert.deepEqual(g.players.map(p=>p.pos),[7,8,20]);assert(g.players[0].trickUsed);assert(!g.players[1].trickUsed);
  assert.throws(()=>E.act(g,0,'step'));assert.throws(()=>E.act(g,0,'react',{decision:'accept'}));assert.throws(()=>E.act(g,2,'react',{decision:'block'}));
- E.act(g,1,'react',{decision:'accept'});assert.deepEqual(g.players.map(p=>p.pos),[9,7,20]);assert(!g.players[1].trickUsed);assert.equal(g.pending.view.stage,'pass');assert.equal(E.rivalOptions(g,0).length,0);
- E.act(g,0,'step');assert.deepEqual(g.players.map(p=>p.pos),[9,7,20]);assert.equal(g.turn,1);assert(g.players[0].trickUsed);
- g=duelFixture();E.act(g,0,'challenge',{kind:'push',target:1});E.act(g,1,'react',{decision:'block'});assert.deepEqual(g.players.map(p=>p.pos),[7,9,20]);assert(g.players[0].trickUsed&&g.players[1].trickUsed);E.act(g,0,'step');assert(g.players[1].trickUsed);
- g=duelFixture();g.players[1].trickUsed=true;g.pending.outcome.players[1].trickUsed=true;E.act(g,0,'challenge',{kind:'push',target:1});assert.equal(g.pending.view.duel.canBlock,false);assert.throws(()=>E.act(g,1,'react',{decision:'block'}));E.act(g,1,'react',{decision:'accept'});assert.equal(g.players[1].pos,7);E.act(g,0,'step');assert.equal(g.players[1].pos,7);
+ E.act(g,1,'react',{decision:'accept'});assert.deepEqual(g.players.map(p=>p.pos),[8,7,20]);assert(!g.players[1].trickUsed);assert.equal(g.pending.view.stage,'pass');assert.equal(E.rivalOptions(g,0).length,0);
+ E.act(g,0,'step');assert.deepEqual(g.players.map(p=>p.pos),[8,7,20]);assert.equal(g.turn,1);assert(g.players[0].trickUsed);
+ g=duelFixture();E.act(g,0,'challenge',{kind:'push',target:1});E.act(g,1,'react',{decision:'block'});assert.deepEqual(g.players.map(p=>p.pos),[7,8,20]);assert(g.players[0].trickUsed&&g.players[1].trickUsed);E.act(g,0,'step');assert(g.players[1].trickUsed);
+ g=duelFixture();g.players[1].trickUsed=true;g.pending.outcome.players[1].trickUsed=true;E.act(g,0,'challenge',{kind:'push',target:1});assert.equal(g.pending.view.duel.canBlock,false);assert.throws(()=>E.act(g,1,'react',{decision:'block'}));E.act(g,1,'react',{decision:'accept'});assert.equal(g.players[1].pos,6);E.act(g,0,'step');assert.equal(g.players[1].pos,6);
 });
 test('picardia: new race resets token, finished players cannot be attacked',()=>{
  let g=duelFixture();g.finish.push(1);assert.equal(E.rivalOptions(g,0).length,0);
@@ -139,7 +142,7 @@ test('real HTTP: only the targeted phone can block or accept, TV synchronizes th
  await call({op:'action',...ac,rev:bv.state.rev,action:'react',data:{decision:'accept'}},400);
  await call({op:'action',...xc,rev:bv.state.rev,action:'react',data:{decision:'block'}},400);
  const resp=await call({op:'action',...bc,rev:bv.state.rev,action:'react',data:{decision:'block'}});
- const hv=await call({op:'state',...hc});assert.equal(hv.state.pending.stage,'pass');assert.equal(hv.state.pending.duelResult.decision,'block');assert.deepEqual(hv.state.players.map(q=>q.pos),[7,9,20]);assert(hv.state.players[0].trickUsed&&hv.state.players[1].trickUsed);
+ const hv=await call({op:'state',...hc});assert.equal(hv.state.pending.stage,'pass');assert.equal(hv.state.pending.duelResult.decision,'block');assert.deepEqual(hv.state.players.map(q=>q.pos),[7,8,20]);assert(hv.state.players[0].trickUsed&&hv.state.players[1].trickUsed);
  const stale=await call({op:'action',...bc,rev:bv.state.rev,action:'react',data:{decision:'block'}});assert(stale.stale);assert.equal(stale.state.rev,resp.state.rev);
  await call({op:'action',...ac,rev:resp.state.rev,action:'step',data:{}});await call({op:'close',...hc});
  }finally{await new Promise(r=>S.server.close(r))}
@@ -245,4 +248,12 @@ test('HTTP physical-dice and risk-roll values accepted only from authorized curr
   v=await call({op:'action',...ac,rev:v.state.rev,action:'riskRoll',data:{value:6}});assert.equal(v.state.pending.routeResult.die,6);assert.equal(v.state.pending.die,4);assert(!v.state.pending.rolling);
   const tv=await call({op:'state',...hc});assert.equal(tv.state.diceMode,'physical');assert.deepEqual(tv.state.pending,v.state.pending);await call({op:'close',...hc});
  }finally{await new Promise(r=>S.server.close(r))}
+});
+
+test('Picardia is only offered to same or adjacent squares; no distant attacks',()=>{
+ let g=duelFixture(),p=g.players[0];assert.equal(p.pos,7);
+ for(const [pos,push,swap] of [[5,false,false],[6,true,false],[7,true,false],[8,true,true],[9,false,false],[10,false,false]]){
+  g.players[1].pos=pos;const opts=E.rivalOptions(g,0).filter(x=>x.target===1);assert.equal(opts.some(x=>x.kind==='push'),push);assert.equal(opts.some(x=>x.kind==='swap'),swap)
+ }
+ g.players[1].pos=9;assert.throws(()=>E.act(g,0,'challenge',{kind:'push',target:1}));assert.throws(()=>E.act(g,0,'challenge',{kind:'swap',target:1}));
 });

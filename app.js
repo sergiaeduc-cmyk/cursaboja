@@ -24,10 +24,10 @@ function newLocal(){stopPoll();mode='local';state=E.newGame();state.actor=-1;con
 function mascot(id,style='',attrs='',staticCard=false){const r=racer(id);if(!r)return '';const tag=staticCard?'div':'button';return `<${tag} class="racer ${style}" style="--c:${c(r.color)}" ${attrs}><span class="portrait">${portrait(r.id)}</span>${r.active?'<span class="badge">1× PODER</span>':''}<strong>${e(r.name)}</strong><span class="powername">${e(r.power)}</span><span class="desc">${e(r.desc)}</span></${tag}>`}
 function mini(id){const r=racer(id);if(!r)return '';return `<span class="mini" style="--c:${c(r.color)}"><i>${portrait(r.id)}</i> ${e(r.name)}</span>`}
 function teams(){return `<div class="draft-foot">${state.players.map((p,i)=>`<div class="team-card ${state.turn===i?'active':''}" style="--c:${c(p.color)}"><h3>${e(p.name)} · ${p.team.length}/4</h3><div class="team-strip">${p.team.map(mini).join('')||'<span class="small">Encara no té atletes</span>'}</div></div>`).join('')}</div>`}
-function rules(){return `<div class="modal"><section class="panel"><div class="row"><h2 class="grow">🏁 Com s’hi juga?</h2>${btn('rulesClose','✕','ghost smallbtn')}</div><ol class="rules"><li>Jugueu entre 2 i 8, amb mòbils o una sola pantalla.</li><li>Feu equips de quatre atletes: repartits a l’atzar o fitxats per torns.</li><li>Abans de cada cursa, trieu un atleta que encara no hagi corregut.</li><li>Quan sigui el teu torn, tira el dau. El poder i la casella on caus poden ajudar-te o complicar-te la cursa. Els poders d’un sol ús es poden activar abans de tirar.</li><li>Els tres primers (o els dos si només hi ha dos jugadors) guanyen 6, 4 i 2 punts. La cursa s’atura quan el podi és complet.</li><li>Després de quatre curses, guanya qui té més punts. Si hi ha empat, compartiu la copa!</li></ol><p class="muted">A la sala, trieu dau virtual o dau físic. Si feu servir un dau físic, tireu-lo a casa i introduïu-ne el resultat (també per al rebot de Boti i les dreceres). En cada torn tireu el dau, confirmeu el moviment, resoleu el poder o casella si cal i passeu el torn. Cada corredor té una fitxa de picardia per cursa: pot empènyer un rival a un màxim de 2 caselles o intercanviar la posició amb un rival fins a 3 caselles al davant. El rival pot gastar la seva fitxa per impedir-ho o acceptar i conservar-la. No s’apliquen caselles especials en aquests duels. En arribar o travessar una bifurcació amb el moviment principal, trieu el camí segur (sense canvis) o una drecera de risc: feu una segona tirada: un dau de 4–6 us impulsa, d’1–3 us frena. Només una decisió per bifurcació i corredor. Tots els atletes, pistes i poders són originals de Cursa Boja. Versió 2.4 · Dau físic o virtual.</p>${btn('rulesClose','Entesos!','big')}</section></div>`}
+function rules(){return `<div class="modal"><section class="panel"><div class="row"><h2 class="grow">🏁 Com s’hi juga?</h2>${btn('rulesClose','✕','ghost smallbtn')}</div><ol class="rules"><li>Jugueu entre 2 i 8, amb mòbils o una sola pantalla.</li><li>Feu equips de quatre atletes: repartits a l’atzar o fitxats per torns.</li><li>Abans de cada cursa, trieu un atleta que encara no hagi corregut.</li><li>Quan sigui el teu torn, tira el dau. El poder i la casella on caus poden ajudar-te o complicar-te la cursa. Els poders d’un sol ús es poden activar abans de tirar.</li><li>Els tres primers (o els dos si només hi ha dos jugadors) guanyen 6, 4 i 2 punts. La cursa s’atura quan el podi és complet.</li><li>Després de quatre curses, guanya qui té més punts. Si hi ha empat, compartiu la copa!</li></ol><p class="muted">A la sala, trieu dau virtual o dau físic. Si feu servir un dau físic, tireu-lo a casa i introduïu-ne el resultat (també per al rebot de Boti i les dreceres). En cada torn tireu el dau, confirmeu el moviment, resoleu el poder o casella si cal i passeu el torn. Cada corredor té una fitxa de picardia per cursa: pot empènyer un rival a la mateixa casella o a una casella contigua, o intercanviar la posició amb el rival situat a la casella següent. El rival pot gastar la seva fitxa per impedir-ho o acceptar i conservar-la. No s’apliquen caselles especials en aquests duels. En arribar o travessar una bifurcació amb el moviment principal, trieu el camí segur (sense canvis) o una drecera de risc: feu una segona tirada: un dau de 4–6 us impulsa, d’1–3 us frena. Només una decisió per bifurcació i corredor. Tots els atletes, pistes i poders són originals de Cursa Boja. Versió 2.5 · Salts i picardia de proximitat.</p>${btn('rulesClose','Entesos!','big')}</section></div>`}
 function bar(){return `<header class="bar"><div class="brand"><span class="flag">🏁</span><em>CURSA</em> BOJA!</div><div class="row">${mode!=='home'?'<span class="chip">'+(mode==='local'?'Una pantalla':mode==='phone'?'Comandament':'Televisió')+'</span>':''}${conn?'<span class="code">'+e(conn.code)+'</span>':''}${btn('rules','? Regles','ghost smallbtn')}${mode!=='home'?btn('exit',mode==='phone'?'Sortir':'Inici','ghost smallbtn'):''}</div></header>`}
 function errorHTML(){return error?`<div class="error" role="status">${e(error)}</div>`:''}
-function homeScreen(){let j=new URLSearchParams(location.search).get('join')||inputCode;return `<section class="hero"><div><span class="chip">Curses impossibles · 2–8 persones</span><h1>CURSA<b>BOJA!</b></h1><p>Un equip de corredors estrambòtics. Quatre pistes plenes de trampes. Poders que ho poden capgirar tot.</p></div><div class="hero-art"><span style="--c:#ffad6e">${portrait("rocket")}</span><span style="--c:#90dc9b">${portrait("frog")}</span><span style="--c:#b9a2ff">${portrait("dragon")}</span><span style="--c:#f6d766">${portrait("storm")}</span></div></section><div class="homegrid"><section class="panel"><h2>📺 La tele és la pista!</h2><p class="muted">Crea la sala i que cadascú controli el seu atleta des del mòbil. També podeu jugar tots amb un ordinador.</p>${online?btn('create','Crea una sala multijugador','big'):''}${btn('local',online?'Juga amb una sola pantalla':'Juga amb una sola pantalla (sense internet)',online?'secondary block':'big')}${online?'':'<p class="small">Per connectar mòbils, posa en marxa el servidor del joc.</p>'}${getStorage(localKey)?btn('resumeLocal','Reprèn la partida local','ghost block'):''}</section><section class="panel"><h2>📱 Tens el codi?</h2><p class="muted">Escriu el codi de la tele i el teu nom. Aquest mòbil serà el teu comandament.</p>${online?`<form id="joinForm"><label for="roomInput" class="small">Codi de sala</label><input id="roomInput" maxlength="6" autocomplete="off" autocapitalize="characters" placeholder="ABC123" value="${e(j)}" required><label for="playerName" class="small">Nom del jugador</label><input id="playerName" maxlength="20" placeholder="El teu nom" value="${e(inputName)}" required>${btn('join','Entra a la cursa','green block')}</form>`:'<div class="waiting"><span class="emoji">🏎️</span><p>Els comandaments funcionen quan el joc és al servidor web.</p></div>'}</section></div><p class="footer-note">Versió 2.4 · Dau físic o virtual · Personatges i regles originals · Sense instal·lar cap app.</p>`}
+function homeScreen(){let j=new URLSearchParams(location.search).get('join')||inputCode;return `<section class="hero"><div><span class="chip">Curses impossibles · 2–8 persones</span><h1>CURSA<b>BOJA!</b></h1><p>Un equip de corredors estrambòtics. Quatre pistes plenes de trampes. Poders que ho poden capgirar tot.</p></div><div class="hero-art"><span style="--c:#ffad6e">${portrait("rocket")}</span><span style="--c:#90dc9b">${portrait("frog")}</span><span style="--c:#b9a2ff">${portrait("dragon")}</span><span style="--c:#f6d766">${portrait("storm")}</span></div></section><div class="homegrid"><section class="panel"><h2>📺 La tele és la pista!</h2><p class="muted">Crea la sala i que cadascú controli el seu atleta des del mòbil. També podeu jugar tots amb un ordinador.</p>${online?btn('create','Crea una sala multijugador','big'):''}${btn('local',online?'Juga amb una sola pantalla':'Juga amb una sola pantalla (sense internet)',online?'secondary block':'big')}${online?'':'<p class="small">Per connectar mòbils, posa en marxa el servidor del joc.</p>'}${getStorage(localKey)?btn('resumeLocal','Reprèn la partida local','ghost block'):''}</section><section class="panel"><h2>📱 Tens el codi?</h2><p class="muted">Escriu el codi de la tele i el teu nom. Aquest mòbil serà el teu comandament.</p>${online?`<form id="joinForm"><label for="roomInput" class="small">Codi de sala</label><input id="roomInput" maxlength="6" autocomplete="off" autocapitalize="characters" placeholder="ABC123" value="${e(j)}" required><label for="playerName" class="small">Nom del jugador</label><input id="playerName" maxlength="20" placeholder="El teu nom" value="${e(inputName)}" required>${btn('join','Entra a la cursa','green block')}</form>`:'<div class="waiting"><span class="emoji">🏎️</span><p>Els comandaments funcionen quan el joc és al servidor web.</p></div>'}</section></div><p class="footer-note">Versió 2.5 · Salts i picardia de proximitat · Personatges i regles originals · Sense instal·lar cap app.</p>`}
 function qr(){if(!conn||!window.RaceQR)return '';try{let q=new RaceQR(0,0);q.addData(location.origin+'/?join='+conn.code);q.make();let n=q.modules.length+8,paths=[];for(let y=0;y<q.modules.length;y++)for(let x=0;x<q.modules.length;x++)if(q.modules[y][x])paths.push('M'+(x+4)+' '+(y+4)+'h1v1h-1z');return '<svg role="img" aria-label="QR per entrar a la sala" viewBox="0 0 '+n+' '+n+'" shape-rendering="crispEdges"><rect width="100%" height="100%" fill="white"/><path fill="#14213a" d="'+paths.join('')+'"/></svg>'}catch{return ''}}
 function diceSettings(){
  return '<section class="dice-settings"><h3>🎲 Com voleu tirar el dau?</h3><div class="dice-settings-row">'+btn('diceMode','🎲 Dau virtual','secondary '+(!physical()?'selected-dice':''),'data-mode="virtual" aria-pressed="'+(!physical())+'"')+btn('diceMode','🤲 Dau físic','secondary '+(physical()?'selected-dice':''),'data-mode="physical" aria-pressed="'+physical()+'"')+'</div><p class="small">'+(physical()?'Tireu el vostre dau de veritat i indiqueu el resultat del 1 al 6.':'El joc tira el dau 3D i mostra la cara que ha sortit.')+'</p></section>';
@@ -54,7 +54,7 @@ function duelPanel(d){
 function rivalMenu(moves,seat){
  if(!moves.length)return '';
  const targets=[...new Set(moves.map(m=>m.target))];
- return '<div class="rival-menu"><h3>◆ Et queda una picardia!</h3><p class="small">Fes una jugada contra un rival o guarda-la per defensar-te.</p>'+targets.map(i=>{let q=player(i);return '<div class="rival-choice"><div class="rival-id" style="--c:'+c(q.color)+'">'+portrait(q.racer)+'<span><b>'+e(q.name)+'</b><small>Casella '+q.pos+' · '+(q.trickUsed?'sense defensa':'pot bloquejar')+'</small></span></div><div class="rival-buttons">'+moves.filter(m=>m.target===i).map(m=>btn('challenge',m.kind==='push'?'💥 Empenta −'+m.delta:'🔀 Intercanvia','secondary smallbtn','data-seat="'+seat+'" data-target="'+i+'" data-kind="'+m.kind+'"')).join('')+'</div></div>'}).join('')+'</div>';
+ return '<div class="rival-menu"><h3>◆ Et queda una picardia!</h3><p class="small">Un rival és a tocar! Fes una jugada ara o guarda la picardia per defensar-te.</p>'+targets.map(i=>{let q=player(i);return '<div class="rival-choice"><div class="rival-id" style="--c:'+c(q.color)+'">'+portrait(q.racer)+'<span><b>'+e(q.name)+'</b><small>Casella '+q.pos+' · '+(q.trickUsed?'sense defensa':'pot bloquejar')+'</small></span></div><div class="rival-buttons">'+moves.filter(m=>m.target===i).map(m=>btn('challenge',m.kind==='push'?'💥 Empenta −'+m.delta:'🔀 Intercanvia','secondary smallbtn','data-seat="'+seat+'" data-target="'+i+'" data-kind="'+m.kind+'"')).join('')+'</div></div>'}).join('')+'</div>';
 }
 const signed=n=>n>0?'+'+n:n<0?'−'+Math.abs(n):'0';
 function forkMenu(f,seat,disabled=''){
@@ -96,7 +96,7 @@ function turnPanel(mine){
  if(v?.stage==='duel')return duelPanel(v.duel);
  if(v?.stage==='worldEvent'||v?.stage==='worldEventResult')return worldEventPanel(v);
  const timings=locked?'disabled aria-disabled="true"':'';
- const stages=['🎲 Dau','👣 Mou','✨ Efectes','➡️ Torn'],stageIdx=!v?0:v.stage==='die'?0:['move','route','routeRoll'].includes(v.stage)?1:['collision','tile'].includes(v.stage)?2:3;
+ const stages=['🎲 Dau','👣 Mou','✨ Efectes','➡️ Torn'],stageIdx=!v?0:v.stage==='die'?0:['move','route','routeRoll'].includes(v.stage)?1:['collision','postCollision','extraCollision','tile'].includes(v.stage)?2:3;
  let title='',desc='',controls='',effects='';
  if(!v){
   title=state.armed?'Poder preparat!':physical()?'Tira el dau físic':'Tria i tira el dau';
@@ -116,7 +116,7 @@ function turnPanel(mine){
   title=riskDie?'Dau de la drecera: '+riskDie:'Dau: '+die;desc=v.routeResult?'Ja has triat el camí. Ara mou la fitxa '+v.distance+' '+(v.distance===1?'casella':'caselles')+'.':v.notes?.length?'El teu poder entra en joc. Llegeix què passa i aplica’l!':'Ara et toca moure la fitxa '+v.distance+' '+(v.distance===1?'casella':'caselles')+'.';
   const powerNotes=(v.notes||[]).filter(n=>!v.routeResult||!n.startsWith(v.routeResult.name+':'));if(powerNotes.length)effects='<div class="power-banner"><span class="power-spark">✦</span><div><b>'+e(r.power)+'</b><strong>'+e(powerNotes.join(' · '))+'</strong></div></div>';
   controls=btn('step',(powerNotes.length?'✨ Aplica i mou ':'👣 Mou ')+v.distance+' '+(v.distance===1?'casella':'caselles'),'big',seat+' '+timings);
- }else if(v.stage==='collision'){
+ }else if(['collision','postCollision','extraCollision'].includes(v.stage)){
   title='Trobada a la pista!';desc=v.collision||'Has arribat a una casella amb un rival.';controls=btn('step','✨ Resol la trobada','pink block',seat+' '+timings);
  }else if(v.stage==='tile'){
   const t=E.eventInfo[v.tile];title=t.icon+' '+t.name+'!';desc='Has caigut en aquesta casella: '+t.text+'. Resol-ne l’efecte abans de passar el torn.';
@@ -128,7 +128,7 @@ function turnPanel(mine){
  }
  if(v?.giftResult)effects=giftVisual(v.giftResult)+(v.notes?.length?'<div class="power-banner"><span class="power-spark">✦</span><div><b>EFECTE DEL REGAL</b><strong>'+e(v.notes.join(' · '))+'</strong></div></div>':'')+(effects||'');
  if(v?.routeResult&&v.stage==='move')effects=forkResult(v.routeResult)+(effects||'');
- if(v?.duelResult)effects='<div class="duel-result '+(v.duelResult.decision==='block'?'blocked':'')+'"><b>'+(v.duelResult.decision==='block'?'🛡️ PICARDIA BLOQUEJADA':'💥 PICARDIA RESOLTA')+'</b><span>'+e(v.duelResult.note)+'</span></div>';
+ if(v?.duelResult&&!['collision','postCollision','extraCollision'].includes(v.stage))effects='<div class="duel-result '+(v.duelResult.decision==='block'?'blocked':'')+'"><b>'+(v.duelResult.decision==='block'?'🛡️ PICARDIA BLOQUEJADA':'💥 PICARDIA RESOLTA')+'</b><span>'+e(v.duelResult.note)+'</span></div>';
  if(v&&!effects&&v.notes?.length&&v.stage!=='move')effects='<div class="power-banner"><span class="power-spark">✦</span><div><b>EFECTE APLICAT</b><strong>'+e(v.notes.join(' · '))+'</strong></div></div>';
  const path=v?.stage==='move'&&!rolling&&!locked&&mode==='phone'?'<div class="tactile-path"><span class="small">Toca la casella de destí per moure la fitxa</span><div class="tactile-track">'+Array.from({length:v.distance+1},(_,i)=>{let n=p.pos+i;return i===v.distance?'<button class="path-end" data-action="step" '+seat+' aria-label="Mou la fitxa a la casella '+n+'">'+n+' 👣</button>':'<span class="path-tile">'+(i===0?portrait(r.id):n)+'</span>'}).join('')+'</div></div>':'';
  let face=diceCube(riskDie||die,rolling);
@@ -140,6 +140,54 @@ function raceScreen(){let t=E.TRACKS[state.track],mine=host()||state.turn===me()
 function ranks(){let sorted=state.players.map((p,i)=>({...p,i})).sort((a,b)=>b.score-a.score);return sorted.map(p=>`<div class="rank-row" style="--c:${c(p.color)}"><span class="rank">${1+sorted.filter(q=>q.score>p.score).length===1?'🏆':1+sorted.filter(q=>q.score>p.score).length}</span><strong class="grow">${e(p.name)}</strong><span class="pts">${p.score} pts</span></div>`).join('')}
 function endScreen(){let last=state.phase==='gameOver',t=E.TRACKS[state.track],max=Math.max(...state.players.map(p=>p.score)),winners=state.players.filter(p=>p.score===max).map(p=>p.name);
  return `<section class="panel center"><span class="chip">${last?'Gran final':'Cursa '+(state.race+1)+' completada'}</span><h1 class="section-title">${last?'🏆 '+(winners.length>1?'Copa compartida!':'Victòria de '+e(winners[0])+'!'):'🏁 Podi de '+e(t.name)}</h1>${!last?`<div class="medals">${state.finish.map((i,j)=>{let p=player(i),r=racer(p.racer);return `<div class="medal" style="--c:${c(p.color)}"><span class="medal-icon">${['🥇','🥈','🥉'][j]}</span><span class="portrait">${r?portrait(r.id):'🏁'}</span><strong>${e(p.name)}</strong><span class="points">+${[6,4,2][j]} pts</span></div>`}).join('')}</div>`:''}<h2>Classificació general</h2>${ranks()}${host()?last?btn('restart','🔁 Nova competició','big'):btn('next',state.race===3?'🏆 Veure la gran final':'➡️ Següent cursa','big'):'<p class="muted">Mira la tele per continuar.</p>'}</section>`}
+// Use a single animation plane above every cell, so no tile can cover a pawn.
+// Each movement segment includes an actual airborne apex, followed by a landing
+// on the next square; lateral and vertical serpentine turns use the same path.
+function hopFrames(points,arc){
+ const n=points.length-1,origin=points[0],tf=(x,y,sx=1,sy=1)=>'translate('+(x-origin.x)+'px,'+(y-origin.y)+'px) scale('+sx+','+sy+')';
+ if(n<1)return [{offset:0,transform:tf(origin.x,origin.y)},{offset:1,transform:tf(origin.x,origin.y)}];
+ const frames=[{offset:0,transform:tf(origin.x,origin.y),easing:'ease-out'}];
+ for(let i=0;i<n;i++){
+  const a=points[i],b=points[i+1];
+  frames.push({offset:(i+.45)/n,transform:tf(a.x+(b.x-a.x)*.45,a.y+(b.y-a.y)*.45-arc,1.04,1.06),easing:'ease-in'});
+  frames.push({offset:(i+.88)/n,transform:tf(b.x-(b.x-a.x)*.04,b.y-(b.y-a.y)*.04-2,1.07,.95),easing:'ease-out'});
+  frames.push({offset:(i+1)/n,transform:tf(b.x,b.y),easing:'ease-out'});
+ }
+ return frames;
+}
+window.CursaBojaMotion={hopFrames};
+function animateTokens(prev,v){
+ const shell=$.querySelector?.('.board-shell.visual2');if(!shell||!document.createElement)return;
+ const layer=document.createElement('div');layer.className='token-flight-layer';layer.setAttribute('aria-hidden','true');shell.appendChild(layer);
+ const bounds=layer.getBoundingClientRect(),center=r=>({x:r.left+r.width/2-bounds.left,y:r.top+r.height/2-bounds.top});
+ for(const el of Array.from($.querySelectorAll?.('.token[data-seat]')||[])){
+  const old=prev.get(el.dataset.seat),dest=Number(el.dataset.position);if(!old||old.pos===dest||!Number.isFinite(old.pos)||!Number.isFinite(dest))continue;
+  const now=el.getBoundingClientRect(),origin=center(old.rect),end=center(now),count=Math.abs(dest-old.pos),sign=Math.sign(dest-old.pos);
+  const points=[origin];let cellHeight=now.height;
+  for(let step=1;step<count;step++){
+   const cell=$.querySelector?.('.cell[data-pos="'+(old.pos+sign*step)+'"]');
+   if(cell){const r=cell.getBoundingClientRect();cellHeight=r.height;points.push(center(r))}
+  }
+  points.push(end);
+  const arc=Math.max(14,Math.min(32,cellHeight*.42)),size=Math.max(old.rect.width,now.width),height=Math.max(old.rect.height,now.height);
+  if(!size||!height||points.length<2)continue;
+  const clone=el.cloneNode(true);clone.removeAttribute('data-seat');clone.removeAttribute('data-position');clone.removeAttribute('title');clone.classList.remove('moved','current','in-motion');clone.classList.add('flight-piece');
+  Object.assign(clone.style,{left:(origin.x-size/2)+'px',top:(origin.y-height/2)+'px',width:size+'px',height:height+'px'});layer.appendChild(clone);
+  el.classList.remove('moved');el.classList.add('flight-hidden');
+  const duration=Math.min(4500,280+count*350);
+  // Respect the same movement lock shown on phones and TV. A remote frame can
+  // arrive a few hundred milliseconds late; it still displays every hop.
+  const remaining=v?.travel?Math.max(180,v.at+Math.min(4500,280+v.travel*350)-Date.now()-35):duration;
+  const anim=clone.animate?.(hopFrames(points,arc),{duration:Math.min(duration,remaining),easing:'linear',fill:'forwards'});
+  const land=()=>{
+   clone.remove();el.classList.remove('flight-hidden');if(!layer.isConnected)return;
+   const spark=document.createElement('span');spark.className='landing-spark';Object.assign(spark.style,{left:end.x+'px',top:end.y+'px'});spark.innerHTML='<i></i><i></i><i></i><i></i>';layer.appendChild(spark);
+   setTimeout(()=>{spark.remove();if(!layer.children.length)layer.remove()},420)
+  };
+  if(anim?.finished)anim.finished.catch(()=>{}).finally(land);else land();
+ }
+ if(!layer.children.length)layer.remove();
+}
 function render(force=false){
  if(!force&&state&&state.rev===lastRev&&currentScreen===mode+state.phase&&error==='')return;
  const prev=new Map(Array.from($.querySelectorAll?.('.token[data-seat]')||[]).map(el=>[el.dataset.seat,{rect:el.getBoundingClientRect(),pos:Number(el.dataset.position)}]));
@@ -149,14 +197,7 @@ function render(force=false){
  $.className='app visual2-app'+(mode==='phone'?' mobile':'');let content=mode==='home'||!state?homeScreen():state.phase==='lobby'?lobby():state.phase==='draft'?draftScreen():state.phase==='choose'?chooseScreen():state.phase==='race'?raceScreen():endScreen();
  $.innerHTML=bar()+errorHTML()+content+(modal?rules():'');if(unlockTimer)clearTimeout(unlockTimer);const v=turnStep();if(state?.phase==='race'&&v){const delay=v.rolling&&!v.fixed?ROLL_MS:Math.max(v.travel?Math.min(4500,280+v.travel*350):0,v.giftResult&&Date.now()-v.giftResult.at<1400?Math.max(0,1400-(v.at-v.giftResult.at)):0);let left=v.at+delay-Date.now();if(left>10&&!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)unlockTimer=setTimeout(()=>render(true),left+50)}document.title='Cursa Boja! · '+(conn?'Sala '+conn.code:'Curses impossibles');
  if(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches||state?.phase!=="race"||!visualNew)return;
- for(const el of $.querySelectorAll?.('.token[data-seat]')||[]){
-  const old=prev.get(el.dataset.seat),dest=Number(el.dataset.position);if(!old||old.pos===dest||!Number.isFinite(old.pos)||!Number.isFinite(dest))continue;
-  const now=el.getBoundingClientRect(),cx=now.left+now.width/2,cy=now.top+now.height/2,dx=old.rect.left+old.rect.width/2-cx,dy=old.rect.top+old.rect.height/2-cy;
-  const count=Math.abs(dest-old.pos),sign=Math.sign(dest-old.pos);let frames=[{transform:'translate('+dx+'px,'+dy+'px) scale(1)',offset:0}];
-  for(let step=1;step<count;step++){let p=old.pos+sign*step,cell=$.querySelector?.('.cell[data-pos="'+p+'"]');if(!cell)continue;const r=cell.getBoundingClientRect();const x=r.left+r.width/2-cx,y=r.top+r.height/2-cy;frames.push({transform:'translate('+x+'px,'+(y-4)+'px) scale(1.05)',offset:step/count})}
-  frames.push({transform:'translate(0,0) scale(1)',offset:1});el.classList.remove('moved');el.classList.add('in-motion');
-  const anim=el.animate?.(frames,{duration:Math.min(4500,280+count*350),easing:'linear'});if(anim?.finished)anim.finished.catch(()=>{}).finally(()=>el.classList.remove('in-motion'));else el.classList.remove('in-motion')
- }
+ animateTokens(prev,v);
 }
 $.addEventListener('submit',async ev=>{ev.preventDefault();const act=ev.target.id==='joinForm'?'join':ev.target.id==='addForm'?'add':null;if(act)await handle(act,{})});
 $.addEventListener('click',async ev=>{let b=ev.target.closest('button[data-action]');if(!b||b.disabled)return;ev.preventDefault();await handle(b.dataset.action,b.dataset)});

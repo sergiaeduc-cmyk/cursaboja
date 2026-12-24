@@ -1,4 +1,4 @@
-CURSA BOJA! · Versió 2.4 · Dau físic o virtual
+CURSA BOJA! · Versió 2.5 · Salts i picardia de proximitat
 Un joc familiar original de curses fantàstiques amb 38 atletes i quatre pistes.
 2–8 persones · quatre curses · una tele i telèfons mòbils, o una sola pantalla.
 
@@ -6,7 +6,7 @@ JUGAR EN UNA SOLA PANTALLA (sense connexió)
 Obre index.html en un navegador d'ordinador amb la resta de fitxers a la mateixa
 carpeta. Prem «Juga amb una sola pantalla». Afegeix 2–8 noms i tria com fer els
 equips: sorpresa o fitxatges. La competició local es conserva en el navegador.
-La versió Cursa-Boja-2.4.html és autònoma i no necessita cap altre fitxer.
+La versió Cursa-Boja-2.5.html és autònoma i no necessita cap altre fitxer.
 
 AMB MÒBILS A LA MATEIXA XARXA O PUBLICAT A INTERNET
 Per a una xarxa domèstica de confiança: instal·la Node.js 20 o posterior, extreu
@@ -60,9 +60,9 @@ NOU A LA VERSIÓ 2.2 · PICARDIA
 Cada corredor té UNA fitxa de picardia per cursa. Després de moure i resoldre
 la seva casella, abans de passar el torn, pot triar una jugada si té un rival
 prou a prop:
-• Empenta trapella: un rival com a màxim a 2 caselles (inclosa la mateixa)
+• Empenta trapella: un rival a la mateixa casella o a una casella contigua
   retrocedeix fins a 2, sense baixar de la sortida.
-• Canvi de lloc: intercanvia posicions amb un rival fins a 3 caselles al davant.
+• Canvi de lloc: intercanvia posicions amb el rival de la casella immediatament al davant.
 El rival afectat decideix si accepta el resultat i conserva la seva fitxa,
 o si gasta la fitxa per bloquejar la jugada. L'atacant gasta la seva fitxa
 sempre. Un rival que ja l'ha gastada només pot acceptar. Els mòbils mostren
@@ -112,3 +112,22 @@ meteorits i antigravetat afecten realment les posicions: ajuden els darrers,
 i en alguns casos fan retrocedir els líders, sense tocar el podi ni activar
 cadenes de caselles. Quan apareix un esdeveniment, la cursa s'atura, tothom
 veu què passarà i els jugadors confirmen quan aplicar-lo i quan continuar.
+
+
+NOU A LA VERSIÓ 2.5 · FITXES QUE SALTEN
+Les fitxes en moviment es dibuixen en una capa independent per sobre de
+totes les caselles. Fan un petit salt a cada casella del recorregut (també
+als revolts i si retrocedeixen), amb una espurna en aterrar. Es respecta la
+preferència de moviment reduït. La picardia només està disponible quan
+els corredors es troben a tocar: empenta a la mateixa casella o contigua,
+intercanvi només amb qui és just a la casella següent. No es pot atacar a
+distància. S'han verificat els límits de distància i els recorreguts de
+moviment amb proves específiques.
+
+TROBADES A LA PISTA
+Guineu Flash reacciona al compartir casella (també si hi arriba un rival),
+i Saltiró i Bava reaccionen quan aterren sobre una casella ocupada.
+Una vegada per atleta i torn, també després d'un turbo, un regal, un parany,
+una empenta, un intercanvi o un esdeveniment. Es mostra un pas de trobada
+separat perquè es pugui veure i confirmar el moviment de cada poder.
+La sortida compartida i la meta no activen aquests poders.
