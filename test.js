@@ -4,10 +4,11 @@ const E=require('./game.js'),S=require('./server.js');
 function rng(seed){return()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}}
 function fullRoll(g,seat,power,rand,duels=false){
  E.act(g,seat,'roll',{power},rand);let steps=0;while(g.pending){
-  if(g.pending.view.stage==='route'){E.act(g,seat,'route',{path:duels&&rand()<.52?'risk':'safe'},rand);assert(++steps<12);continue}
+  if(g.pending.view.stage==='route'){E.act(g,seat,'route',{path:duels&&rand()<.52?'risk':'safe'},rand);assert(++steps<14);continue}
+  if(g.pending.view.stage==='routeRoll'){E.act(g,seat,'riskRoll',{},rand);assert(++steps<14);continue}
   const moves=duels?E.rivalOptions(g,seat):[];
   if(moves.length&&rand()<.6){const m=moves[Math.floor(rand()*moves.length)];E.act(g,seat,'challenge',m,rand);assert.equal(g.pending.view.stage,'duel');E.act(g,m.target,'react',{decision:g.pending.view.duel.canBlock&&rand()<.5?'block':'accept'},rand)}
-  else E.act(g,seat,'step',{},rand);assert(++steps<12)
+  else E.act(g,seat,'step',{},rand);assert(++steps<14)
  }
 }
 test('38 original powers, four distinct race tracks',()=>{assert.equal(E.RACERS.length,38);assert.equal(new Set(E.RACERS.map(r=>r.id)).size,38);assert.equal(E.TRACKS.length,4);for(const r of E.RACERS)assert(r.name&&r.power&&r.desc&&r.icon);});
@@ -68,14 +69,15 @@ test('local UI via actual application entry script: lobby, selection, races, res
  vm.runInContext(fs.readFileSync(__dirname+'/game.js','utf8'),ctx);vm.runInContext(fs.readFileSync(__dirname+'/art.js','utf8'),ctx);vm.runInContext(fs.readFileSync(__dirname+'/app.js','utf8'),ctx);
  async function click(action,data={}){await events.click({target:{closest:()=>({dataset:{action,...data},disabled:false})},preventDefault(){}})}
  assert(app.innerHTML.includes('CURSA'));assert(app.innerHTML.includes('racer-art'));await click('local');inputs['#playerName']={value:'Test A'};await click('add');inputs['#playerName'].value='Test B';await click('add');assert(app.innerHTML.includes('Test B'));await click('startQuick');
- let game=()=>JSON.parse(storage.get('cursa-boja-local-v1'));for(let race=0;race<4;race++){assert(app.innerHTML.includes('Qui s’atreveix'));for(let i=0;i<2;i++){let p=game().players[i];await click('choose',{seat:i,id:p.team.find(id=>!p.used.includes(id))})}assert(app.innerHTML.includes('board-shell'));assert(app.innerHTML.includes('world-art'));assert(app.innerHTML.includes('event-art'));assert(app.innerHTML.includes('dice-art'));assert.equal((app.innerHTML.match(/data-pos=/g)||[]).length,32);let loops=0;while(game().phase==='race'){await click('roll',{seat:game().turn});let steps=0;while(game().pending){if(game().pending.view.stage==='route'){assert(app.innerHTML.includes('BIFURCACIÓ'));await click('route',{seat:game().turn,path:'safe'})}else await click('step',{seat:game().turn});assert(++steps<9)}assert(++loops<500)}assert(app.innerHTML.includes('Podi de'));await click('next')}
+ let game=()=>JSON.parse(storage.get('cursa-boja-local-v1'));for(let race=0;race<4;race++){assert(app.innerHTML.includes('Qui s’atreveix'));for(let i=0;i<2;i++){let p=game().players[i];await click('choose',{seat:i,id:p.team.find(id=>!p.used.includes(id))})}assert(app.innerHTML.includes('board-shell'));assert(app.innerHTML.includes('world-art'));assert(app.innerHTML.includes('event-art'));assert(app.innerHTML.includes('dice-art'));assert.equal((app.innerHTML.match(/data-pos=/g)||[]).length,32);let loops=0;while(game().phase==='race'){await click('roll',{seat:game().turn});let steps=0;while(game().pending){if(game().pending.view.stage==='route'){assert(app.innerHTML.includes('BIFURCACIÓ'));await click('route',{seat:game().turn,path:'safe'})}else await click('step',{seat:game().turn});assert(++steps<14)}assert(++loops<500)}assert(app.innerHTML.includes('Podi de'));await click('next')}
  assert(app.innerHTML.includes('Classificació general'));assert.equal(game().phase,'gameOver');await click('restart');assert.equal(game().phase,'lobby');
  storage.set('cursa-boja-local-v1',JSON.stringify(duelFixture()));await click('resumeLocal');assert(app.innerHTML.includes('Intercanvia'));assert(app.innerHTML.includes('Empenta'));
  await click('challenge',{seat:0,target:1,kind:'swap'});assert(app.innerHTML.includes('DUEL DE PICARDIA'));assert(app.innerHTML.includes('Bloqueja i gasta'));
  await click('react',{seat:1,decision:'accept'});assert(app.innerHTML.includes('PICARDIA RESOLTA'));assert.equal(game().players[0].pos,9);await click('step',{seat:0});assert.equal(game().turn,1);
  const gift=routeFixture(0,'robot',19);let ds=[0,.9];E.act(gift,0,'roll',{},()=>ds.shift());E.act(gift,0,'step');storage.set('cursa-boja-local-v1',JSON.stringify(gift));await click('resumeLocal');assert(app.innerHTML.includes('Un regal misteriós!'));assert(app.innerHTML.includes('Obre el regal!'));await click('step',{seat:0});assert(app.innerHTML.includes('Avança 3 caselles'));assert(app.innerHTML.includes('gift-stage opened'));
  const fork=routeFixture();E.act(fork,0,'roll',{},()=>0);storage.set('cursa-boja-local-v1',JSON.stringify(fork));await click('resumeLocal');assert(app.innerHTML.includes('BIFURCACIÓ'));assert(app.innerHTML.includes('Trampolí tropical'));await click('route',{seat:0,path:'safe'});assert(app.innerHTML.includes('Camí segur'));assert(app.innerHTML.includes('move-target'));
- console.log('Complete local UI flow rendered, including duel, route choices and gift reveal.')
+ const pg=routeFixture(0,'bounce',6);pg.diceMode='physical';storage.set('cursa-boja-local-v1',JSON.stringify(pg));await click('resumeLocal');assert(app.innerHTML.includes('Tira el dau físic'));assert(app.innerHTML.includes('He tret 2'));await click('roll',{seat:0,value:1});assert(app.innerHTML.includes('Segona tirada de Boti'));await click('rerollPhysical',{seat:0,value:4});assert(app.innerHTML.includes('BIFURCACIÓ'));await click('route',{seat:0,path:'risk'});assert(app.innerHTML.includes('Tireu el dau de la drecera'));assert(app.innerHTML.includes('He tret 6'));await click('riskRoll',{seat:0,value:6});assert(app.innerHTML.includes('Dau de la drecera: 6'));assert(app.innerHTML.includes('cube-viewport'));assert(game().pending.view.distance===8);
+ console.log('Complete local UI flow rendered, including physical first/second dice, route choices, duel and gift reveal.')
 });
 
 test('visual 2.0: all 38 hand-drawn SVGs, 4 original landscapes, 5 event icons, six die faces',()=>{
@@ -152,14 +154,14 @@ test('all eight junctions: safe and risky paths preserve original die, positive 
   for(const [path,risk,expected] of [['safe',0,0],['risk',.9,f.good],['risk',0,-f.bad]]){
    const g=routeFixture(track,'ghost',f.pos-1);E.act(g,0,'roll',{},()=>.2);assert.equal(g.pending.view.stage,'route');assert.equal(g.pending.view.route.pos,f.pos);assert.equal(g.pending.view.die,2);assert.equal(g.players[0].pos,f.pos-1);
    assert.equal(E.publicView(g,1).pending.outcome,undefined);assert.equal(E.publicView(g,1).pending.draws,undefined);assert.throws(()=>E.act(g,1,'route',{path}));assert.throws(()=>E.act(g,0,'step'));assert.throws(()=>E.act(g,0,'route',{path:'invalid'}));
-   E.act(g,0,'route',{path},()=>risk);assert.equal(g.pending.view.die,2);assert.equal(g.pending.view.routeResult.effect,expected);assert.equal(g.pending.view.distance,Math.min(31-(f.pos-1),Math.max(0,2+expected)));assert.throws(()=>E.act(g,0,'route',{path:'safe'}));
+   E.act(g,0,'route',{path},()=>risk);if(path==='risk'){assert.equal(g.pending.view.stage,'routeRoll');assert.equal(g.pending.view.routeResult,undefined);assert.throws(()=>E.act(g,0,'step'));assert.throws(()=>E.act(g,1,'riskRoll'));E.act(g,0,'riskRoll',{},()=>risk)}assert.equal(g.pending.view.die,2);assert.equal(g.pending.view.routeResult.effect,expected);assert.equal(g.pending.view.distance,Math.min(31-(f.pos-1),Math.max(0,2+expected)));assert.throws(()=>E.act(g,0,'route',{path:'safe'}));
    E.act(g,0,'step');assert(g.players[0].routeSpent.includes(f.pos));while(g.pending)E.act(g,0,'step');assert.notEqual(g.turn,0);
   }
  }
 });
 test('route replays Boti second die and changes actual special-tile landing',()=>{
  let g=routeFixture(0,'bounce',6),vals=[0,.4];E.act(g,0,'roll',{},()=>vals.shift());assert.equal(g.pending.view.stage,'die');E.act(g,0,'step');assert.equal(g.pending.view.stage,'route');assert.equal(g.pending.view.die,3);
- E.act(g,0,'route',{path:'risk'},()=>0);assert.equal(g.pending.view.die,3);assert.equal(g.pending.view.distance,1);E.act(g,0,'step');assert.equal(g.players[0].pos,7);
+ E.act(g,0,'route',{path:'risk'});assert.equal(g.pending.view.stage,'routeRoll');E.act(g,0,'riskRoll',{},()=>0);assert.equal(g.pending.view.die,3);assert.equal(g.pending.view.distance,1);E.act(g,0,'step');assert.equal(g.players[0].pos,7);
  while(g.pending)E.act(g,0,'step');
  g=routeFixture(0,'ghost',6);E.act(g,0,'roll',{},()=>0);assert.equal(g.pending.view.stage,'route');E.act(g,0,'route',{path:'safe'},()=>{throw Error('safe path must not draw a new risk die')});assert.equal(g.pending.view.distance,1);
 });
@@ -183,5 +185,64 @@ test('live HTTP stages: route decision authenticated and hidden, then gift openi
   const gift=routeFixture(0,'robot',19),ds=[0,.9];E.act(gift,0,'roll',{},()=>ds.shift());E.act(gift,0,'step');S.rooms.get(code).state=gift;
   const hidden=await call({op:'state',...ac});assert.equal(hidden.state.pending.tile,'surprise');assert.equal(hidden.state.pending.giftResult,undefined);
   const opened=await call({op:'action',...ac,rev:hidden.state.rev,action:'step',data:{}});assert.equal(opened.state.pending.giftResult.delta,3);const screened=await call({op:'state',...hc});assert.equal(screened.state.pending.giftResult.delta,3);assert.equal(screened.state.players[0].pos,23);assert.equal(screened.state.turn,0);await call({op:'close',...hc});
+ }finally{await new Promise(r=>S.server.close(r))}
+});
+
+test('lobby chooses physical dice, authenticating mode and results; choice persists after restart',()=>{
+ const g=E.newGame();E.addPlayer(g,'A');E.addPlayer(g,'B');assert.equal(g.diceMode,'virtual');
+ assert.throws(()=>E.act(g,0,'diceMode',{mode:'physical'}));assert.throws(()=>E.act(g,-1,'diceMode',{mode:'bad'}));E.act(g,-1,'diceMode',{mode:'physical'});assert.equal(g.diceMode,'physical');
+ E.act(g,-1,'start',{mode:'quick'},()=>0);assert.throws(()=>E.act(g,-1,'diceMode',{mode:'virtual'}));
+ g.phase='gameOver';E.act(g,-1,'restart');assert.equal(g.diceMode,'physical');assert.equal(g.phase,'lobby');
+});
+test('physical die: Boti uses two genuine entered numbers and risky drecera requires its own separate physical die',()=>{
+ const g=routeFixture(0,'bounce',6);g.diceMode='physical';
+ for(const x of [undefined,0,7,2.5,'1'])assert.throws(()=>E.act(g,0,'roll',{value:x}));
+ assert.throws(()=>E.act(g,1,'roll',{value:1}));
+ E.act(g,0,'roll',{value:1},()=>{throw Error('must not roll virtual die')});
+ assert.equal(g.pending.view.stage,'die');assert.equal(g.pending.view.die,1);assert.equal(g.pending.outcome,undefined);assert(!g.pending.view.rolling);assert.equal(g.players[0].pos,6);
+ assert.throws(()=>E.act(g,0,'step'));assert.throws(()=>E.act(g,1,'rerollPhysical',{value:6}));assert.throws(()=>E.act(g,0,'rerollPhysical',{value:7}));
+ E.act(g,0,'rerollPhysical',{value:4},()=>0);assert.equal(g.pending.view.stage,'route');assert.equal(g.pending.view.die,4);
+ E.act(g,0,'route',{path:'risk'},()=>{throw Error('risk die is separate')});assert.equal(g.pending.view.stage,'routeRoll');assert.equal(g.pending.view.routeResult,undefined);
+ assert.throws(()=>E.act(g,0,'riskRoll'));assert.throws(()=>E.act(g,1,'riskRoll',{value:6}));assert.throws(()=>E.act(g,0,'riskRoll',{value:0}));
+ E.act(g,0,'riskRoll',{value:6},()=>0);assert.equal(g.pending.view.routeResult.die,6);assert.equal(g.pending.view.die,4);assert(!g.pending.view.rolling);assert.equal(g.pending.view.distance,8);
+ E.act(g,0,'step');assert.equal(g.players[0].pos,14);
+});
+test('virtual mode rejects forged physical results, explicit risk roll and Camaleó fixed six',()=>{
+ let g=routeFixture();assert.throws(()=>E.act(g,0,'roll',{value:6}));E.act(g,0,'roll',{},()=>0);E.act(g,0,'route',{path:'risk'},()=>{throw Error('risk draw must wait')});assert.equal(g.pending.view.stage,'routeRoll');
+ assert.throws(()=>E.act(g,0,'riskRoll',{value:6}));E.act(g,0,'riskRoll',{},()=>.9);assert.equal(g.pending.view.routeResult.die,6);assert.equal(g.pending.view.die,1);assert(g.pending.view.rolling);
+ g=routeFixture(0,'chameleon',0);g.diceMode='physical';E.act(g,0,'arm');E.act(g,0,'roll',{},()=>{throw Error('fixed six must not throw a die')});assert.equal(g.pending.view.die,6);assert(g.pending.view.fixed);assert(!g.pending.view.rolling)
+});
+test('physical-dice mode completes entire tournaments for 2–8 players',()=>{
+ for(let count=2;count<=8;count++){
+  const g=E.newGame(),random=rng(101+count),d=()=>1+Math.floor(random()*6);for(let i=0;i<count;i++)E.addPlayer(g,'P'+i);
+  E.act(g,-1,'diceMode',{mode:'physical'});E.act(g,-1,'start',{mode:'quick'},random);
+  for(let race=0;race<4;race++){
+   for(let i=0;i<count;i++){const p=g.players[i];E.act(g,i,'choose',{id:p.team.find(id=>!p.used.includes(id))},random)}
+   let t=0;while(g.phase==='race'){
+    const seat=g.turn,p=g.players[seat],active=E.BY[p.racer].active&&!p.powerUsed&&random()<.3;
+    if(active)E.act(g,seat,'arm');E.act(g,seat,'roll',active&&p.racer==='chameleon'?{}:{value:d()},random);
+    let steps=0;while(g.pending){const v=g.pending.view;if(v.stage==='die')E.act(g,seat,'rerollPhysical',{value:d()},random);else if(v.stage==='route')E.act(g,seat,'route',{path:random()<.5?'safe':'risk'},random);else if(v.stage==='routeRoll')E.act(g,seat,'riskRoll',{value:d()},random);else E.act(g,seat,'step',{},random);assert(++steps<15)}
+    assert(++t<600);assert(g.players.every(x=>Number.isInteger(x.pos)&&x.pos>=0&&x.pos<=31))
+   }
+   assert.equal(g.finish.length,Math.min(3,count));E.act(g,-1,'next',{},random)
+  }
+  assert.equal(g.phase,'gameOver');assert.equal(g.diceMode,'physical');assert.equal(g.players.reduce((n,p)=>n+p.score,0),4*(count===2?10:12))
+ }
+});
+test('HTTP physical-dice and risk-roll values accepted only from authorized current phone',async()=>{
+ await new Promise(resolve=>S.server.listen(0,'127.0.0.1',resolve));const origin='http://127.0.0.1:'+S.server.address().port;
+ const call=async(body,status=200)=>{const r=await fetch(origin+'/api',{method:'POST',headers:{Origin:origin,'Content-Type':'application/json'},body:JSON.stringify(body)});assert.equal(r.status,status);return r.json()};
+ try{
+  const h=await call({op:'create'}),code=h.code,a=await call({op:'join',code,name:'Alfa'}),b=await call({op:'join',code,name:'Beta'}),hc={code,token:h.token},ac={code,token:a.token},bc={code,token:b.token};
+  await call({op:'action',...bc,rev:b.state.rev,action:'diceMode',data:{mode:'physical'}},400);
+  const p=await call({op:'action',...hc,rev:b.state.rev,action:'diceMode',data:{mode:'physical'}});assert.equal(p.state.diceMode,'physical');
+  const g=routeFixture(0,'bounce',6);g.diceMode='physical';S.rooms.get(code).state=g;
+  let v=await call({op:'state',...ac});await call({op:'action',...bc,rev:v.state.rev,action:'roll',data:{value:1}},400);
+  v=await call({op:'action',...ac,rev:v.state.rev,action:'roll',data:{value:1}});assert.equal(v.state.pending.stage,'die');assert.equal(v.state.pending.die,1);
+  v=await call({op:'action',...ac,rev:v.state.rev,action:'rerollPhysical',data:{value:4}});assert.equal(v.state.pending.stage,'route');assert.equal(v.state.pending.die,4);
+  v=await call({op:'action',...ac,rev:v.state.rev,action:'route',data:{path:'risk'}});assert.equal(v.state.pending.stage,'routeRoll');assert.equal(v.state.pending.routeResult,undefined);
+  await call({op:'action',...bc,rev:v.state.rev,action:'riskRoll',data:{value:6}},400);await call({op:'action',...ac,rev:v.state.rev,action:'riskRoll',data:{value:9}},400);
+  v=await call({op:'action',...ac,rev:v.state.rev,action:'riskRoll',data:{value:6}});assert.equal(v.state.pending.routeResult.die,6);assert.equal(v.state.pending.die,4);assert(!v.state.pending.rolling);
+  const tv=await call({op:'state',...hc});assert.equal(tv.state.diceMode,'physical');assert.deepEqual(tv.state.pending,v.state.pending);await call({op:'close',...hc});
  }finally{await new Promise(r=>S.server.close(r))}
 });

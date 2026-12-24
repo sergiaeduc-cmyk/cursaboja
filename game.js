@@ -54,16 +54,16 @@ const colors=['#ff7063','#68d8f6','#ffce60','#b7a2ff','#66e4ad','#ff91d2','#fa9d
 const rand=(rng,n)=>Math.min(n-1,Math.floor(rng()*n));const die=rng=>1+rand(rng,6);
 function shuffle(a,rng){a=a.slice();for(let i=a.length-1;i>0;i--){const j=rand(rng,i+1);[a[i],a[j]]=[a[j],a[i]]}return a}
 function assert(x,msg){if(!x)throw Error(msg)}
-function newGame(){return {phase:'lobby',rev:0,rounds:4,players:[],race:0,turn:-1,track:0,market:[],deck:[],draftOrder:[],draftIndex:0,finish:[],last:null,log:[],history:[],pending:null,armed:false,created:Date.now()}}
+function newGame(){return {phase:'lobby',rev:0,rounds:4,players:[],race:0,turn:-1,track:0,market:[],deck:[],draftOrder:[],draftIndex:0,finish:[],last:null,log:[],history:[],pending:null,armed:false,diceMode:'virtual',raceTurns:0,worldEvents:[],created:Date.now()}}
 function validName(name){return String(name||'').trim().replace(/\s+/g,' ').slice(0,20)}
 function addPlayer(st,name,remote=false){assert(st.phase==='lobby','La partida ja ha començat.');assert(st.players.length<8,'La sala és plena.');name=validName(name);assert(name.length>0,'Escriu un nom.');assert(!st.players.some(p=>p.name.toLocaleLowerCase()===name.toLocaleLowerCase()),'Aquest nom ja està ocupat.');const p={name,remote,team:[],used:[],choice:null,score:0,pos:0,racer:null,turns:0,powerUsed:false,meteorShield:false,trickUsed:false,routeSpent:[],color:colors[st.players.length]};st.players.push(p);return st.players.length-1}
 function log(st,text){st.log=[text,...st.log].slice(0,8)}
 function refill(st){while(st.market.length<6&&st.deck.length)st.market.push(st.deck.shift())}
-function start(st,rng,mode){assert(st.phase==='lobby','Ja heu començat.');assert(st.players.length>=2,'Calen almenys dos jugadors.');const n=st.players.length;st.deck=shuffle(RACERS.map(r=>r.id),rng);st.market=[];st.race=0;st.track=0;st.history=[];st.finish=[];st.last=null;st.log=[];st.players.forEach(p=>{p.team=[];p.used=[];p.score=0;p.choice=null;p.racer=null;p.pos=0})
+function start(st,rng,mode){assert(st.phase==='lobby','Ja heu començat.');assert(st.players.length>=2,'Calen almenys dos jugadors.');const n=st.players.length;st.deck=shuffle(RACERS.map(r=>r.id),rng);st.market=[];st.race=0;st.track=0;st.history=[];st.finish=[];st.last=null;st.log=[];st.raceTurns=0;st.worldEvents=[];st.players.forEach(p=>{p.team=[];p.used=[];p.score=0;p.choice=null;p.racer=null;p.pos=0})
  if(mode==='quick'){for(let i=0;i<4;i++)for(const p of st.players)p.team.push(st.deck.shift());st.phase='choose';st.turn=-1;log(st,'Els equips sorpresa ja estan repartits! Trieu corredor.');return}
  let order=shuffle(st.players.map((_,i)=>i),rng);st.draftOrder=Array.from({length:4},(_,r)=>r%2?order.slice().reverse():order.slice()).flat();st.draftIndex=0;st.turn=st.draftOrder[0];refill(st);st.phase='draft';log(st,'Trieu quatre atletes amb poders diferents!');}
 function draft(st,seat,id){assert(st.phase==='draft'&&seat===st.turn,'No és el teu torn de fitxatge.');assert(st.market.includes(id),'Aquest atleta ja no és disponible.');st.market.splice(st.market.indexOf(id),1);st.players[seat].team.push(id);log(st,st.players[seat].name+' ha fitxat '+BY[id].name+'!');refill(st);st.draftIndex++;if(st.draftIndex===st.draftOrder.length){st.phase='choose';st.turn=-1;log(st,'Equips llestos! Trieu el corredor de la primera cursa.')}else st.turn=st.draftOrder[st.draftIndex]}
-function choose(st,seat,id,rng){assert(st.phase==='choose','Ara no es tria atleta.');const p=st.players[seat];assert(p.team.includes(id)&&!p.used.includes(id),'Aquest atleta no està disponible.');p.choice=id;if(st.players.every(q=>q.choice)){st.players.forEach(q=>{q.racer=q.choice;q.used.push(q.choice);q.choice=null;q.pos=0;q.turns=0;q.powerUsed=false;q.meteorShield=false;q.trickUsed=false;q.routeSpent=[]});st.finish=[];st.last=null;st.pending=null;st.armed=false;st.phase='race';st.turn=rand(rng,st.players.length);log(st,TRACKS[st.track].name+'! Comença '+st.players[st.turn].name+'.')}}
+function choose(st,seat,id,rng){assert(st.phase==='choose','Ara no es tria atleta.');const p=st.players[seat];assert(p.team.includes(id)&&!p.used.includes(id),'Aquest atleta no està disponible.');p.choice=id;if(st.players.every(q=>q.choice)){st.players.forEach(q=>{q.racer=q.choice;q.used.push(q.choice);q.choice=null;q.pos=0;q.turns=0;q.powerUsed=false;q.meteorShield=false;q.trickUsed=false;q.routeSpent=[]});st.finish=[];st.last=null;st.pending=null;st.armed=false;st.raceTurns=0;st.worldEvents=[];st.phase='race';st.turn=rand(rng,st.players.length);log(st,TRACKS[st.track].name+'! Comença '+st.players[st.turn].name+'.')}}
 function isFinished(st,seat){return st.finish.includes(seat)}
 function nearest(st,seat,dir){let p=st.players[seat],best=-1,bestDist=Infinity;st.players.forEach((q,i)=>{if(i===seat||isFinished(st,i))return;let dist=(q.pos-p.pos)*dir;if(dist>0&&dist<bestDist){best=i;bestDist=dist}});return best}
 function podiumNeeded(st){return Math.min(3,st.players.length)}
@@ -155,32 +155,118 @@ function findFork(st,seat,t){
  const p=st.players[seat];const used=p.routeSpent||[];
  return (TRACKS[st.track].forks||[]).find(f=>!used.includes(f.pos)&&t.before<=f.pos&&t.landing>=f.pos&&t.landing>t.before)||null;
 }
-function begin(st,seat,usePower,rng){
+function physicalMode(st){return st.diceMode==='physical'}
+function checkedDie(value){assert(Number.isInteger(value)&&value>=1&&value<=6,'Introdueix el resultat real del dau (1–6).');return value}
+function rawDie(n){return (n-.5)/6}
+function buildRoll(st,seat,active,rng,manual=[]){
+ const outcome=JSON.parse(JSON.stringify(st));outcome.pending=null;outcome.armed=false;const draws=[];let i=0;
+ roll(outcome,seat,active,()=>{const x=i<manual.length?rawDie(manual[i++]):rng();draws.push(x);return x});
+ return {outcome,draws,fork:findFork(st,seat,outcome.last)};
+}
+function moveView(pending,seat,active,flags={}){
+ const t=pending.outcome.last,fork=pending.fork;
+ return {stage:fork?'route':'move',seat,die:t.die,active,rolling:false,at:Date.now(),...(fork?{route:fork}:{distance:t.landing-t.before,notes:t.preNotes.slice()}),...flags};
+}
+function begin(st,seat,usePower,rng,value){
  assertTurn(st,seat);assert(!st.pending,'Acaba aquesta tirada abans de tornar a tirar.');
  const p=st.players[seat],active=!!(st.armed||usePower);if(active)assert(BY[p.racer].active&&!p.powerUsed,'Aquest poder ja no està disponible.');
- const outcome=JSON.parse(JSON.stringify(st));outcome.pending=null;outcome.armed=false;const draws=[];roll(outcome,seat,active,()=>{const x=rng();draws.push(x);return x});
- const t=outcome.last,reroll=p.racer==='bounce'&&t.first<=2,fork=findFork(st,seat,t),view={stage:reroll?'die':fork?'route':'move',seat,die:reroll?t.first:t.die,reroll,active,rolling:true,at:Date.now()};
- if(!reroll&&fork)view.route=fork;
- if(!reroll&&!fork){view.distance=t.landing-t.before;view.notes=t.preNotes.slice()}
- if(active&&p.racer==='chameleon'){view.die=6;view.fixed=true}
- // Reveal only the first roll, and no movement, before a human advances.
- st.pending={view,outcome,draws,fork};
+ const physical=physicalMode(st),fixed=active&&p.racer==='chameleon';
+ if(!physical||fixed)assert(value===undefined||value===null,'Aquest dau el resol el joc.');
+ const manual=physical&&!fixed?[checkedDie(value)]:[];
+ if(physical&&p.racer==='bounce'&&manual[0]<=2){
+  // The actual second throw must be entered independently. No outcome is
+  // calculated or exposed until the player reports that second physical die.
+  st.pending={view:{stage:'die',seat,die:manual[0],reroll:true,active,rolling:false,physical:true,at:Date.now()},physicalFirst:manual[0]};return;
+ }
+ const pending=buildRoll(st,seat,active,rng,manual),t=pending.outcome.last,reroll=p.racer==='bounce'&&t.first<=2;
+ let view=moveView(pending,seat,active,{rolling:!physical&&!fixed,fixed,physical});
+ if(reroll)view={stage:'die',seat,die:t.first,reroll,active,rolling:true,physical:false,at:Date.now()};
+ st.pending={...pending,view};
 }
-
+function physicalReroll(st,seat,value,rng){
+ assertTurn(st,seat);const p=st.pending,v=p?.view;assert(physicalMode(st)&&v?.stage==='die'&&p.physicalFirst,'No hi ha cap segona tirada física pendent.');
+ const second=checkedDie(value),next=buildRoll(st,seat,v.active,rng,[p.physicalFirst,second]);
+ next.view=moveView(next,seat,v.active,{physical:true,rerolled:true});st.pending=next;
+}
+function applyRoute(st,seat,path,riskDie,rng){
+ const pending=st.pending,v=pending.view,f=pending.fork;
+ const delta=path==='risk'?(riskDie>=4?f.good:-f.bad):0,name=path==='risk'?f.risky:f.safe;
+ const route={pos:f.pos,effect:delta,name};const outcome=JSON.parse(JSON.stringify(st));outcome.pending=null;outcome.armed=false;
+ let i=0;roll(outcome,seat,v.active,()=>i<pending.draws.length?pending.draws[i++]:rng(),route);
+ const t=outcome.last;pending.outcome=outcome;pending.fork=null;v.stage='move';v.route=null;v.rolling=path==='risk'&&!physicalMode(st);v.fixed=false;v.die=t.die;v.distance=t.landing-t.before;v.notes=t.preNotes.slice();v.routeResult={path,name,die:riskDie,effect:delta};v.at=Date.now();
+}
 function chooseRoute(st,seat,path,rng){
  assertTurn(st,seat);const pending=st.pending,v=pending?.view,f=pending?.fork;assert(v?.stage==='route'&&f,'Ara no hi ha cap bifurcació.');
  assert(path==='safe'||path==='risk','Tria un dels dos camins.');
- // The first die (and Boti's second die) is replayed, never changed by the
- // path decision. The independent risk die is only drawn on choosing risk.
- const riskDie=path==='risk'?die(rng):null,delta=path==='risk'?(riskDie>=4?f.good:-f.bad):0,name=path==='risk'?f.risky:f.safe;
- const route={pos:f.pos,effect:delta,name};const outcome=JSON.parse(JSON.stringify(st));outcome.pending=null;outcome.armed=false;
- let i=0;roll(outcome,seat,v.active,()=>i<pending.draws.length?pending.draws[i++]:rng(),route);
- const t=outcome.last;pending.outcome=outcome;pending.fork=null;v.stage='move';v.route=null;v.rolling=false;v.die=t.die;v.distance=t.landing-t.before;v.notes=t.preNotes.slice();v.routeResult={path,name,die:riskDie,effect:delta};v.at=Date.now();
+ // The risky path is chosen first, then its die is a distinct action.
+ if(path==='risk'){v.stage='routeRoll';v.rolling=false;v.fixed=false;v.at=Date.now();return}
+ applyRoute(st,seat,'safe',null,rng);
+}
+function riskRoll(st,seat,value,rng){
+ assertTurn(st,seat);assert(st.pending?.view?.stage==='routeRoll'&&st.pending.fork,'No hi ha cap dau de drecera pendent.');
+ const physical=physicalMode(st);
+ if(!physical)assert(value===undefined||value===null,'El dau de la drecera virtual el resol el joc.');
+ const result=physical?checkedDie(value):die(rng);applyRoute(st,seat,'risk',result,rng);
 }
 
-function stage(st,seat){
+// Weather deck: environmental incidents are separate from landing squares,
+// racer powers and Picardia. They cannot score/chain effects or consume powers.
+const WORLD_EVENTS={
+ neon:[
+  {id:'tornado',icon:'🌪️',name:'Tornado tropical!',desc:'Una bufada gegant frena els líders 2 caselles i empeny els darrers 1.',visual:'tornado',pattern:'frontRear',front:-2,rear:1},
+  {id:'tide',icon:'🌊',name:'Onada de sobte!',desc:'Una onada escombra la platja: els corredors de darrere suren 2 caselles endavant.',visual:'tide',pattern:'rear',rear:2}
+ ],
+ volcano:[
+  {id:'dragon',icon:'🐉',name:'Un drac a la pista!',desc:'El drac tanca el pas als líders: retrocedeixen 2 caselles mentre la cua avança 1.',visual:'dragon',pattern:'frontRear',front:-2,rear:1},
+  {id:'eruption',icon:'🌋',name:'Erupció trapella!',desc:'Una onada de calor impulsa els darrers 2 caselles fins a zona segura.',visual:'eruption',pattern:'rear',rear:2}
+ ],
+ ice:[
+  {id:'avalanche',icon:'❄️',name:'Allau gegant!',desc:'La neu arrossega els líders 2 caselles enrere i els darrers es llisquen 1 endavant.',visual:'avalanche',pattern:'frontRear',front:-2,rear:1},
+  {id:'blizzard',icon:'🌬️',name:'Vent del nord!',desc:'Una ratxa de vent empeny els darrers 2 caselles sobre el gel.',visual:'blizzard',pattern:'rear',rear:2}
+ ],
+ space:[
+  {id:'meteorShower',icon:'☄️',name:'Pluja de meteorits!',desc:'Els líders esquiven un meteorit i retrocedeixen 2; els darrers guanyen 1 casella.',visual:'meteor',pattern:'frontRear',front:-2,rear:1},
+  {id:'antigravity',icon:'🛸',name:'Onada antigravetat!',desc:'Una nau genera antigravetat i els darrers planegen 2 caselles endavant.',visual:'antigravity',pattern:'rear',rear:2}
+ ]
+};
+function queueWorldEvent(st,pending,rng){
+ const v=pending.view,o=pending.outcome;
+ if(v.worldCounted)return false;
+ v.worldCounted=true;st.raceTurns=(st.raceTurns||0)+1;o.raceTurns=st.raceTurns;
+ st.worldEvents=st.worldEvents||[];o.worldEvents=st.worldEvents.slice();
+ // Four to sixteen turns, depending on field size; no event interrupts unfinished
+ // normal actions or a completed podium. Each incident is selected once.
+ const count=st.worldEvents.length,n=st.players.length;
+ if(count>=2||st.raceTurns<(count===0?2*n:4*n)||o.phase==='raceEnd')return false;
+ const track=TRACKS[st.track],eligible=st.players.map((q,i)=>({i,pos:q.pos})).filter(q=>!isFinished(st,q.i)&&!o.finish.includes(q.i)&&q.pos<track.length);
+ if(eligible.length<2)return false;
+ const available=(WORLD_EVENTS[track.theme]||[]).filter(card=>!st.worldEvents.includes(card.id));
+ if(!available.length)return false;
+ const card=available[rand(rng,available.length)],front=Math.max(...eligible.map(q=>q.pos)),rear=Math.min(...eligible.map(q=>q.pos));
+ // Tied leaders and trailers receive identical treatment. When everyone ties,
+ // only the helping part applies. No incident can push a racer into the finish.
+ const changes=eligible.map(q=>{
+  let delta=0;if(card.pattern==='frontRear'&&front!==rear&&q.pos===front)delta=card.front;
+  else if(q.pos===rear)delta=card.rear;
+  const to=Math.max(0,Math.min(track.length-1,q.pos+delta));return {seat:q.i,from:q.pos,to,delta:to-q.pos};
+ }).filter(x=>x.delta!==0);
+ if(!changes.length)return false;
+ v.stage='worldEvent';v.worldEvent={id:card.id,icon:card.icon,name:card.name,desc:card.desc,visual:card.visual,changes,allTied:front===rear};v.travel=0;v.rolling=false;v.at=Date.now();return true;
+}
+function applyWorldEvent(st,pending){
+ const v=pending.view,o=pending.outcome,ev=v.worldEvent;
+ assert(ev&&v.stage==='worldEvent'&&!st.worldEvents.includes(ev.id),'Aquest esdeveniment ja està resolt.');
+ const seat=v.seat,before=st.players[seat].pos;
+ for(const x of ev.changes){assert(st.players[x.seat].pos===x.from&&!isFinished(st,x.seat)&&!o.finish.includes(x.seat),'La pista ha canviat.');st.players[x.seat].pos=x.to;o.players[x.seat].pos=x.to}
+ const note=ev.icon+' '+ev.name+' '+ev.changes.map(x=>st.players[x.seat].name+' '+(x.delta>0?'+':'')+x.delta).join(' · ');
+ st.worldEvents.push(ev.id);o.worldEvents=st.worldEvents.slice();o.last.after=st.players[seat].pos;o.last.notes=[...o.last.notes,note];log(o,note);log(st,note);
+ st.last={seat,first:o.last.first,die:o.last.die,before,after:st.players[seat].pos,notes:[note],at:Date.now()};
+ v.stage='worldEventResult';v.notes=[note];v.worldResult={...ev,at:st.last.at};v.worldEvent=null;v.travel=Math.max(...ev.changes.map(x=>Math.abs(x.delta)));v.at=st.last.at;
+}
+
+function stage(st,seat,rng=Math.random){
  assertTurn(st,seat);const pending=st.pending;assert(pending&&pending.view.seat===seat,'Tira primer el dau.');
- const v=pending.view,o=pending.outcome,t=o.last,p=st.players[seat],r=BY[p.racer],bump=()=>{v.at=Date.now()};
+ const v=pending.view;assert(!(v.stage==='die'&&physicalMode(st)),'Introdueix el segon resultat del dau físic.');const o=pending.outcome,t=o.last,p=st.players[seat],r=BY[p.racer],bump=()=>{v.at=Date.now()};
  const showMove=()=>{v.stage=pending.fork?'route':'move';v.die=t.die;if(pending.fork){v.route=pending.fork;v.distance=null;v.notes=[]}else{v.distance=t.landing-t.before;v.notes=t.preNotes.slice()}bump()};
  const moveTo=(pos,positions,notes)=>{
    const before=p.pos,oldPositions=st.players.map(q=>q.pos);
@@ -201,7 +287,9 @@ function stage(st,seat){
  if(v.stage==='tile'){
    const giftBefore=p.pos;p.meteorShield=!!o.players[seat].meteorShield;moveTo(t.after,o.players.map(q=>q.pos),t.notes.slice(t.preNotes.length+t.collisionNotes.length));if(t.tile==='surprise')v.giftResult={delta:t.after-giftBefore,effect:t.effect,at:Date.now()};v.stage='pass';v.notes=st.last.notes.slice();v.tile=null;v.podiumComplete=o.phase==='raceEnd';bump();return
  }
- if(v.stage==='pass'){
+ if(v.stage==='worldEvent'){applyWorldEvent(st,pending);return}
+ if(v.stage==='pass'||v.stage==='worldEventResult'){
+   if(v.stage==='pass'&&queueWorldEvent(st,pending,rng))return;
    // Scores, podium and next turn are awarded only after the player finishes.
    const rev=st.rev;o.last.at=st.last?.at||o.last.at;Object.assign(st,o,{rev,pending:null,armed:false});return
  }
@@ -248,26 +336,29 @@ function react(st,seat,decision){
  log(st,'⚔️ '+note);
  v.stage='pass';v.notes=[note];v.duelResult={...d,decision,note};v.duel=null;v.travel=Math.max(Math.abs(a.pos-beforeA),Math.abs(q.pos-beforeQ));v.at=Date.now();
 }
-function next(st){assert(st.phase==='raceEnd','La cursa encara no ha acabat.');if(st.race+1>=st.rounds){st.phase='gameOver';st.turn=-1;log(st,'Les quatre curses s’han acabat!');return}st.race++;st.track=st.race%TRACKS.length;st.phase='choose';st.last=null;st.pending=null;st.armed=false;st.players.forEach(p=>{p.choice=null;p.pos=0;p.racer=null;p.powerUsed=false;p.meteorShield=false;p.trickUsed=false;p.routeSpent=[];p.turns=0});st.finish=[];log(st,'Nova pista! Trieu un atleta que encara no hagi corregut.')}
+function next(st){assert(st.phase==='raceEnd','La cursa encara no ha acabat.');if(st.race+1>=st.rounds){st.phase='gameOver';st.turn=-1;log(st,'Les quatre curses s’han acabat!');return}st.race++;st.track=st.race%TRACKS.length;st.phase='choose';st.last=null;st.pending=null;st.armed=false;st.raceTurns=0;st.worldEvents=[];st.players.forEach(p=>{p.choice=null;p.pos=0;p.racer=null;p.powerUsed=false;p.meteorShield=false;p.trickUsed=false;p.routeSpent=[];p.turns=0});st.finish=[];log(st,'Nova pista! Trieu un atleta que encara no hagi corregut.')}
 function act(st,actor,action,data={},rng=Math.random){const host=actor===-1;let seat=host?Number(data.seat):actor;
  const checkSeat=()=>assert(Number.isInteger(seat)&&seat>=0&&seat<st.players.length,'Jugador no vàlid.');
  if(action==='add'){assert(host,'Només la tele pot afegir jugadors locals.');addPlayer(st,data.name,false)}
  else if(action==='remove'){assert(host&&st.phase==='lobby','No es pot treure un jugador ara.');checkSeat();assert(!st.players[seat].remote,'El jugador connectat ha de sortir del seu mòbil.');st.players.splice(seat,1);/* only remove local seats before join order may shift; server tracks stable seats separately */}
+ else if(action==='diceMode'){assert(host&&st.phase==='lobby','Només es pot triar el tipus de dau abans de començar.');assert(data.mode==='virtual'||data.mode==='physical','Tria un dau virtual o físic.');st.diceMode=data.mode}
  else if(action==='start'){assert(host,'Només la tele pot començar.');start(st,rng,data.mode==='draft'?'draft':'quick')}
  else if(action==='draft'){checkSeat();draft(st,seat,data.id)}
  else if(action==='choose'){checkSeat();choose(st,seat,data.id,rng)}
  else if(action==='arm'){checkSeat();arm(st,seat,true)}
  else if(action==='disarm'){checkSeat();arm(st,seat,false)}
- else if(action==='roll'){checkSeat();begin(st,seat,!!data.power,rng)}
- else if(action==='step'){checkSeat();stage(st,seat)}
+ else if(action==='roll'){checkSeat();begin(st,seat,!!data.power,rng,data.value)}
+ else if(action==='rerollPhysical'){checkSeat();physicalReroll(st,seat,data.value,rng)}
+ else if(action==='riskRoll'){checkSeat();riskRoll(st,seat,data.value,rng)}
+ else if(action==='step'){checkSeat();stage(st,seat,rng)}
  else if(action==='route'){checkSeat();chooseRoute(st,seat,String(data.path||''),rng)}
  else if(action==='challenge'){checkSeat();challenge(st,seat,String(data.kind||''),Number(data.target))}
  else if(action==='react'){checkSeat();react(st,seat,String(data.decision||''))}
  else if(action==='next'){assert(host,'La tele continua el concurs.');next(st)}
- else if(action==='restart'){assert(host&&st.phase==='gameOver','La partida encara no ha acabat.');const people=st.players.map(p=>({name:p.name,remote:p.remote}));Object.assign(st,newGame(),{rev:st.rev});people.forEach(p=>addPlayer(st,p.name,p.remote))}
+ else if(action==='restart'){assert(host&&st.phase==='gameOver','La partida encara no ha acabat.');const people=st.players.map(p=>({name:p.name,remote:p.remote}));Object.assign(st,newGame(),{rev:st.rev,diceMode:st.diceMode||'virtual'});people.forEach(p=>addPlayer(st,p.name,p.remote))}
  else throw Error('Acció no vàlida.');
  st.rev++;return st
 }
 function publicView(st,actor){const v=JSON.parse(JSON.stringify(st));delete v.deck;delete v.draftOrder;if(v.pending)v.pending=v.pending.view;v.players=v.players.map((p,i)=>({...p,ready:!!p.choice,choice:actor===i?p.choice:null}));v.actor=actor;return v}
-return{TRACKS,RACERS,BY,eventInfo,newGame,addPlayer,act,publicView,shuffle,die,rivalOptions,rivalLabels};
+return{TRACKS,RACERS,BY,eventInfo,WORLD_EVENTS,newGame,addPlayer,act,publicView,shuffle,die,rivalOptions,rivalLabels};
 });

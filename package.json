@@ -1,11 +1,11 @@
 {
   "name": "cursa-boja",
-  "version": "2.3.0",
+  "version": "2.4.0",
   "private": true,
   "description": "Curses de fantasia familiars per a 2–8 jugadors",
   "scripts": {
     "start": "node server.js",
-    "test": "node --test test.js powers-test.js"
+    "test": "node --test test.js powers-test.js events-test.js"
   },
   "engines": {
     "node": ">=20"

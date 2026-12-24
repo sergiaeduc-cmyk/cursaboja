@@ -131,3 +131,75 @@ button,input{font:inherit}button{border:0;cursor:pointer;touch-action:manipulati
 .gift-stage{position:relative;overflow:hidden;isolation:isolate;display:grid;gap:3px;justify-items:center;text-align:center;padding:11px;border:1px solid #ffce7e88;border-radius:14px;background:radial-gradient(ellipse at 50% 35%,#784d6f,#33234c 70%);min-height:145px}.gift-stage>strong{z-index:2;color:#fff4ab;font-size:1.04rem}.gift-stage>span{z-index:2;color:#e8cdea;font-size:.76rem}.gift-object{position:relative;height:95px;width:108px;filter:drop-shadow(0 6px 6px #160e2a99)}.gift-box{position:absolute;bottom:7px;left:15px;width:78px;height:58px;background:linear-gradient(90deg,#ff647e 0 39%,#ffdc70 40% 60%,#ff7995 61%);border:2px solid #cf375d;border-radius:8px;box-shadow:inset -12px 0 #b529542b;z-index:2}.gift-lid{position:absolute;z-index:4;bottom:61px;left:8px;width:92px;height:22px;border-radius:6px;border:2px solid #c12e58;background:linear-gradient(90deg,#fc92a9 0 39%,#ffe48a 40% 60%,#fc92a9 61%);transform-origin:20% 75%}.gift-lid i{position:absolute;bottom:18px;left:36px;width:25px;height:17px;border-radius:70% 70% 0 70%;border:5px solid #ffe079;transform:rotate(22deg)}.gift-lid i:last-child{left:16px;transform:scaleX(-1) rotate(22deg)}.gift-loot{position:absolute;left:18px;right:18px;top:19px;z-index:3;display:flex;align-items:center;justify-content:center;gap:1px;font-size:1.6rem;color:#ffe9aa;opacity:0;transform:translateY(25px)}.gift-loot b{font-size:1.5rem;text-shadow:0 2px #4e275c}.gift-stage.wrapped .gift-object{animation:gift-wiggle 1.7s ease-in-out infinite}.gift-stage.opened .gift-lid{transform:translate(18px,-42px) rotate(20deg);opacity:0}.gift-stage.opened .gift-loot{opacity:1;transform:translateY(-13px)}.gift-stage.opened .gift-box{height:45px}.gift-stage.opening .gift-lid{animation:gift-lift .75s ease-out both}.gift-stage.opening .gift-loot{animation:gift-pop .82s cubic-bezier(.15,.88,.25,1.3) both}.gift-sparkles i{position:absolute;z-index:1;left:50%;top:45%;width:7px;height:10px;background:hsl(calc(var(--i)*41deg),95%,72%);border-radius:2px;opacity:0;transform:rotate(var(--a)) translateY(-18px)}.gift-stage.opening .gift-sparkles i{animation:gift-spark 1s .1s ease-out both}
 @keyframes gift-wiggle{0%,100%{transform:rotate(0)}40%{transform:rotate(-4deg)}60%{transform:rotate(4deg)}}@keyframes gift-lift{0%{transform:none;opacity:1}55%{opacity:1}100%{transform:translate(18px,-42px) rotate(20deg);opacity:0}}@keyframes gift-pop{0%{opacity:0;transform:translateY(25px) scale(.5)}35%{opacity:0}100%{opacity:1;transform:translateY(-13px) scale(1)}}@keyframes gift-spark{0%{opacity:0;transform:rotate(var(--a)) translateY(-18px)}20%{opacity:1}100%{opacity:0;transform:rotate(var(--a)) translateY(-95px)}}
 @media(prefers-reduced-motion:reduce){.visual2 .cell.fork-active,.gift-stage.wrapped .gift-object,.gift-stage.opening .gift-lid,.gift-stage.opening .gift-loot,.gift-stage.opening .gift-sparkles i{animation:none}}
+
+/* Real dice: six ivory faces, fixed orientation, bounce and 3D tumbling. */
+.dice-settings{margin:12px 0;padding:12px;border:1px solid #6b8ebd55;background:#172b44;border-radius:12px}.dice-settings h3{margin:0 0 8px;font-size:1.04rem}.dice-settings p{margin:8px 0 0}.dice-settings-row{display:flex;gap:8px}.dice-settings-row .btn{flex:1}.dice-settings-row .selected-dice{background:#ffdf75;color:#223048;box-shadow:0 3px #bf963b}
+.dice-mode-tag{display:inline-block;font-size:.7rem;font-weight:800;color:#afd3fa;margin-top:3px}
+.physical-entry{display:grid;gap:5px;padding:10px;border:1px solid #8ccbc477;border-radius:13px;background:#1a3e45;color:#d4fcf0}.physical-entry>strong{font-size:.96rem;color:#ffe395}.physical-entry>span,.physical-entry>small{font-size:.77rem;line-height:1.2}.physical-faces{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:6px 0}.physical-faces .physical-face{padding:5px;border:1px solid #f4e3b2;background:#fff6dd;color:#13233b;min-height:54px;border-radius:9px;box-shadow:0 4px #a2977b;display:grid;place-items:center}.physical-faces svg{width:37px;height:37px}.physical-faces .physical-face:active{transform:translateY(3px);box-shadow:0 1px #a2977b}
+.cube-viewport{width:66px;height:66px;display:grid;place-items:center;position:relative;perspective:220px;perspective-origin:50% 40%;overflow:visible}.dice-cube{position:relative;display:block;width:45px;height:45px;transform-style:preserve-3d;transform:rotateX(calc(var(--rx) + 10deg)) rotateY(calc(var(--ry) - 13deg));will-change:transform}.cube-face{position:absolute;inset:0;background:#fff7e2;border:1px solid #c5bca4;border-radius:6px;backface-visibility:hidden;box-shadow:inset 0 0 4px #c9bd9b;display:grid;place-items:center;overflow:hidden}.cube-face svg{width:44px;height:44px}.cube-face.f1{transform:translateZ(22.5px)}.cube-face.f2{transform:rotateX(90deg) translateZ(22.5px)}.cube-face.f3{transform:rotateY(90deg) translateZ(22.5px)}.cube-face.f4{transform:rotateY(-90deg) translateZ(22.5px)}.cube-face.f5{transform:rotateX(-90deg) translateZ(22.5px)}.cube-face.f6{transform:rotateY(180deg) translateZ(22.5px)}
+.cube-shadow{position:absolute;top:51px;left:11px;width:45px;height:10px;border-radius:50%;background:#0007;filter:blur(4px);transform:scaleX(1.05);z-index:0}.cube-viewport.tumbling .dice-cube{animation:roll-cube 1.95s cubic-bezier(.15,.55,.5,1) both}.cube-viewport.tumbling .cube-shadow{animation:roll-shadow 1.95s ease-out both}
+@keyframes roll-cube{
+0%{transform:translate(-9px,7px) rotateX(-145deg) rotateY(44deg) rotateZ(-27deg)}
+19%{transform:translate(-4px,-12px) rotateX(90deg) rotateY(181deg) rotateZ(78deg)}
+39%{transform:translate(8px,2px) rotateX(270deg) rotateY(390deg) rotateZ(175deg)}
+61%{transform:translate(2px,-8px) rotateX(508deg) rotateY(570deg) rotateZ(278deg)}
+82%{transform:translate(0,4px) rotateX(calc(var(--rx) + 725deg)) rotateY(calc(var(--ry) + 690deg)) rotateZ(367deg)}
+92%{transform:translate(0,-2px) rotateX(calc(var(--rx) + 734deg)) rotateY(calc(var(--ry) + 708deg)) rotateZ(355deg)}
+100%{transform:translate(0,0) rotateX(calc(var(--rx) + 730deg)) rotateY(calc(var(--ry) + 707deg)) rotateZ(360deg)}}
+@keyframes roll-shadow{0%,100%{opacity:.8;transform:scale(1)}20%,62%{opacity:.35;transform:scale(.62)}40%,82%{opacity:.8;transform:scale(1.15)}}
+@media(prefers-reduced-motion:reduce){.cube-viewport.tumbling .dice-cube,.cube-viewport.tumbling .cube-shadow{animation:none}}
+/* Environmental event cards: distinct animated hazards, shared on TV and mobiles. */
+.world-event-panel{border:2px solid #fbbe67;background:linear-gradient(160deg,#142c53 0%,#1d2244 70%);box-shadow:0 12px 30px #040a2255;display:grid;gap:12px;align-content:start;isolation:isolate}
+.world-event-panel .chip{justify-self:start;color:#fff4d8;background:#a85425;font-weight:900}
+.world-event-panel.hazard-result .chip{background:#276b56}
+.hazard-art{position:relative;height:155px;border-radius:20px;overflow:hidden;border:1px solid #ffffff44;display:grid;place-items:center;isolation:isolate;background:radial-gradient(ellipse at 50% 70%,#ffe4a0,#f39d58 44%,#243c69)}
+.hazard-stage{position:relative;z-index:2;display:grid;place-items:center;width:100%;height:100%;overflow:hidden}
+.hazard-icon{font-size:clamp(72px,8vw,108px);line-height:1;filter:drop-shadow(0 10px 8px #08102688);transform-origin:center;animation:hazardFloat 2s ease-in-out infinite}
+.hazard-creature{width:125px;height:125px;animation:hazardDragon 2.4s ease-in-out infinite;filter:drop-shadow(0 10px 5px #4c100a99)}
+.hazard-creature svg{width:100%;height:100%}
+.hazard-particles{position:absolute;inset:0;z-index:1;pointer-events:none}
+.hazard-particles i{position:absolute;left:var(--x);top:var(--y);width:10px;height:10px;border-radius:50%;background:#fff9dd;box-shadow:0 0 12px #fff3ad;animation:hazardFly 1.8s calc(var(--i)*-.13s) linear infinite}
+.hazard-tornado{background:radial-gradient(ellipse at center,#7db4f0,#596a8b 50%,#263c57)}
+.hazard-tornado .hazard-icon{animation:hazardSpin 1.8s ease-in-out infinite}
+.hazard-tornado .hazard-particles i{width:34px;height:5px;border-radius:12px;background:#d7e6ff;animation:hazardWind 1.4s calc(var(--i)*-.10s) linear infinite}
+.hazard-tide{background:linear-gradient(#65d6f1,#116bba 62%,#143f80)}
+.hazard-tide .hazard-particles i{width:22px;height:7px;background:#def6ff;animation:hazardWind 1.8s calc(var(--i)*-.14s) linear infinite}
+.hazard-tide .hazard-icon{animation:hazardWave 1.5s ease-in-out infinite}
+.hazard-dragon,.hazard-eruption{background:radial-gradient(ellipse at 60% 70%,#ffb22d,#cd5532 50%,#542133)}
+.hazard-dragon .hazard-particles i,.hazard-eruption .hazard-particles i{background:#ffd163;box-shadow:0 0 15px #ff5e20;animation:hazardEmber 1.5s calc(var(--i)*-.12s) linear infinite}
+.hazard-eruption .hazard-icon{animation:hazardShake .7s ease-in-out infinite}
+.hazard-avalanche,.hazard-blizzard{background:linear-gradient(155deg,#70c4de,#d8f7ff 42%,#4a7cae)}
+.hazard-avalanche .hazard-particles i,.hazard-blizzard .hazard-particles i{background:#fff;width:18px;height:18px;animation:hazardSnow 1.9s calc(var(--i)*-.13s) linear infinite}
+.hazard-avalanche .hazard-icon{animation:hazardSnowball 1.9s ease-in-out infinite}
+.hazard-blizzard .hazard-icon{animation:hazardWave 1.4s ease-in-out infinite}
+.hazard-meteor,.hazard-antigravity{background:radial-gradient(ellipse at center,#5942a1,#28234f 55%,#111b36)}
+.hazard-meteor .hazard-icon{animation:hazardMeteor 1.6s ease-in-out infinite}
+.hazard-meteor .hazard-particles i{background:#ffcf80;width:28px;height:5px;border-radius:5px;animation:hazardStreak 1.4s calc(var(--i)*-.13s) linear infinite}
+.hazard-antigravity .hazard-particles i{background:#c9ffe3;box-shadow:0 0 14px #76ffb5;animation:hazardEmber 1.9s calc(var(--i)*-.11s) linear infinite}
+.hazard-antigravity .hazard-icon{animation:hazardFloat 1.35s ease-in-out infinite}
+.hazard-result .hazard-art{box-shadow:0 0 22px #fece6d44}
+.hazard-description{font-size:.95rem;line-height:1.42;margin:0;color:#e3eaf8}
+.hazard-changes{display:grid;gap:7px;max-height:min(32vh,260px);overflow:auto;padding-right:2px}
+.hazard-change{display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:13px;border:1px solid #ffffff24;background:#080e2677}
+.hazard-racer{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;flex:none;background:color-mix(in srgb,var(--c) 70%,#2d345b)}
+.hazard-racer svg{width:34px;height:34px}
+.hazard-target{display:grid;gap:2px;flex:1;min-width:0;overflow-wrap:anywhere}
+.hazard-target small{font-size:.74rem;opacity:.75}
+.hazard-change strong{font-size:1.18rem;min-width:36px;text-align:right}
+.hazard-change.plus strong{color:#86f1ad}
+.hazard-change.minus strong{color:#ff9b9d}
+.world-event-panel .small{margin:0}
+@keyframes hazardFloat{0%,100%{transform:translateY(7px) rotate(-5deg)}50%{transform:translateY(-8px) rotate(5deg)}}
+@keyframes hazardSpin{0%,100%{transform:rotate(-8deg) scale(.93)}50%{transform:rotate(12deg) scale(1.13)}}
+@keyframes hazardWind{from{transform:translateX(-130px) rotate(-10deg);opacity:0}25%,75%{opacity:.9}to{transform:translateX(130px) rotate(-10deg);opacity:0}}
+@keyframes hazardFly{0%,100%{transform:translate(0,0) rotate(var(--rot));opacity:.3}50%{transform:translate(20px,-25px) rotate(var(--rot));opacity:1}}
+@keyframes hazardWave{0%,100%{transform:translateX(-26px) rotate(-12deg)}50%{transform:translateX(28px) rotate(10deg)}}
+@keyframes hazardDragon{0%,100%{transform:translate(-23px,10px) rotate(-5deg)}50%{transform:translate(22px,-12px) rotate(8deg)}}
+@keyframes hazardEmber{from{transform:translateY(70px) scale(.7);opacity:0}30%{opacity:1}to{transform:translateY(-75px) scale(.4);opacity:0}}
+@keyframes hazardShake{0%,100%{transform:translateX(0) scale(1)}25%{transform:translateX(-3px) rotate(-3deg)}75%{transform:translateX(3px) rotate(3deg)}}
+@keyframes hazardSnow{from{transform:translate(-50px,-90px);opacity:0}25%,65%{opacity:.8}to{transform:translate(50px,70px);opacity:0}}
+@keyframes hazardSnowball{0%,100%{transform:translate(-25px,-9px) rotate(-20deg)}50%{transform:translate(28px,14px) rotate(25deg)}}
+@keyframes hazardMeteor{0%,100%{transform:translate(36px,-24px) rotate(6deg) scale(.9)}50%{transform:translate(-24px,19px) rotate(-4deg) scale(1.12)}}
+@keyframes hazardStreak{from{transform:translate(110px,-60px) rotate(-25deg);opacity:0}30%,65%{opacity:1}to{transform:translate(-130px,80px) rotate(-25deg);opacity:0}}
+@media(max-width:600px){.hazard-art{height:133px}.hazard-creature{width:106px;height:106px}.hazard-changes{max-height:240px}}
+@media(prefers-reduced-motion:reduce){.hazard-icon,.hazard-creature,.hazard-particles i{animation:none!important}}
